@@ -332,10 +332,17 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 3
 .reader-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px 20px; }
 .reader-sec { color: var(--accent); font-weight: 700; font-size: 14px; margin-bottom: 6px; }
 .reader-text {
-  font-size: 14.5px; white-space: pre-wrap; word-break: break-word;
+  font-size: calc(14.5px * var(--reader-scale, 1));
+  white-space: pre-wrap; word-break: break-word;
   background: var(--card); border: 1px solid var(--border); border-radius: 12px;
   padding: 12px 13px;
 }
+.same-sec { display: flex; flex-direction: column; gap: 8px; }
+.same-sec button {
+  text-align: left; padding: 9px 11px; border-radius: 10px; font-size: 13px;
+  background: var(--card); border: 1px solid var(--border); line-height: 1.45;
+}
+.same-sec button b { color: var(--accent); font-weight: 600; margin-right: 6px; }
 .reader-tr { background: var(--accent-weak); border-color: transparent; margin-top: 10px; }
 .reader-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;

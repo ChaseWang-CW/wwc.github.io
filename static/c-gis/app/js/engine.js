@@ -27,7 +27,8 @@
     postings: {},
     phrases: {},
     n: 0,
-    avgdl: 1
+    avgdl: 1,
+    extras: false          // 质量增强（缩写归一 / 排版归一）：默认关，测试时可与桌面版严格对齐
   };
 
   function rowOf(c) {
@@ -39,6 +40,7 @@
 
   function init(data) {
     state.manifest = data.manifest;
+    state.extras = data.extras === true;
     state.docs = (data.manifest && data.manifest.docs) || [];
     state.n = (data.manifest && data.manifest.n) || 0;
     state.avgdl = (data.manifest && data.manifest.avgdl) || 1;
@@ -137,8 +139,10 @@
     });
   }
 
-  /** BM25 检索 + 短语命中加成，返回 [[score, row], ...]（已排序）。 */
-  function kbSearch(tokens, topk, phrases) {
+  /** BM25 检索 + 短语命中加成，返回 [[score, row], ...]（已排序）。
+   *  aliasTokens：由缩写扩展出来的词，只参与加分，不计入覆盖率分母（否则会稀释相关性）。
+   */
+  function kbSearch(tokens, topk, phrases, aliasTokens) {
     topk = topk || 6;
     phrases = phrases || [];
     if (!tokens.length && !phrases.length) return [];
@@ -171,7 +175,15 @@
       usable.push(t);
     }
     if (!usable.length) return [];
-    var denom = usable.length;
+
+    // 覆盖率只统计"提问本身的词"，缩写扩展词不算分母
+    var core = usable;
+    if (aliasTokens && aliasTokens.size) {
+      core = usable.filter(function (t2) { return !aliasTokens.has(t2); });
+      if (!core.length) core = usable;
+    }
+    var coreSet = new Set(core);
+    var denom = core.length;
 
     var scores = new Map();
     var matched = new Map();
@@ -199,7 +211,10 @@
     if (!scores.size) return [];
 
     scores.forEach(function (sc, cid) {
-      var cov = matched.get(cid).size / denom;
+      var set = matched.get(cid);
+      var coreHits = 0;
+      set.forEach(function (tk) { if (coreSet.has(tk)) coreHits++; });
+      var cov = Math.min(1, coreHits / denom);
       scores.set(cid, sc * (0.15 + 0.85 * cov * cov));
     });
 
@@ -297,6 +312,29 @@
     return out;
   }
 
+  /**
+   * 排版归一（仅质量增强模式）：OCR 把表格按单元格拆成一列短行时，
+   * 把这类「每行一两个词」的碎片合并成正常段落，读起来才不会像乱码。
+   */
+  function tidyLayout(text) {
+    var lines = String(text || '').split('\n');
+    var nonEmpty = 0;
+    var short = 0;
+    for (var i = 0; i < lines.length; i++) {
+      var t = lines[i].trim();
+      if (!t) continue;
+      nonEmpty++;
+      if (t.length <= 18) short++;
+    }
+    if (nonEmpty < 6 || short / nonEmpty < 0.6) return text;
+    var out = [];
+    for (var j = 0; j < lines.length; j++) {
+      var s = lines[j].trim();
+      if (s) out.push(s);
+    }
+    return out.join(' ');
+  }
+
   function toItem(row, score, n, keywords, zhText, lang) {
     var chapter = row.chapter || '';
     var sectionNo = row.sec || '';
@@ -305,6 +343,7 @@
     var terms = (keywords || []).filter(Boolean);
     var toks = SpecText.tokenize(zhText || '').filter(function (t) { return t.length === 2; });
     var full = SpecText.cleanPageText(row.text || '');
+    if (state.extras) full = tidyLayout(full);
 
     var trZh = (row.zh || '').trim();
     var trKo = (row.ko || '').trim();
@@ -422,9 +461,25 @@
     var keywords = [];
 
     var mapped = SpecGlossary.expandMultilang(question);
+
+    // 质量增强：把现场缩写（SF6 / GIS / RMU / VCB…）也展开成三语术语
+    var aliasTerms = [];
+    if (state.extras && root.SpecAliases) {
+      aliasTerms = root.SpecAliases.detect(question);
+      if (aliasTerms.length) {
+        var extra = SpecGlossary.variantsOf(aliasTerms);
+        for (var e = 0; e < extra.length; e++) {
+          if (mapped.indexOf(extra[e]) < 0) mapped.push(extra[e]);
+        }
+      }
+    }
+
     if (mapped.length) {
       parts.push(mapped.join(' '));
       keywords = SpecGlossary.detectTerms(question);
+    }
+    for (var a = 0; a < aliasTerms.length; a++) {
+      if (keywords.indexOf(aliasTerms[a]) < 0) keywords.push(aliasTerms[a]);
     }
     parts.push(question);
 
@@ -439,8 +494,26 @@
       toks.push('\u00a7' + secs[i], '\u00a7' + secs[i], '\u00a7' + secs[i]);
     }
 
-    var phrases = mapped.filter(function (t) { return t.length >= 4; });
-    return { toks: toks, keywords: keywords, secs: secs, text: text, phrases: phrases };
+    // 缩写词自己产生的 token：检索时只加分，不计入覆盖率分母；
+    // 它们的长短语也不参与短语加成（否则 "gas-insulated switchgear" 这种常见短语会把别的条款顶上来）
+    var aliasTokens = new Set();
+    var aliasPhrases = new Set();
+    if (state.extras && aliasTerms.length) {
+      var avs = SpecGlossary.variantsOf(aliasTerms);
+      for (var v = 0; v < avs.length; v++) {
+        if (avs[v].length >= 4) aliasPhrases.add(avs[v]);
+        var at = SpecText.tokenize(avs[v]);
+        for (var w = 0; w < at.length; w++) aliasTokens.add(at[w]);
+      }
+    }
+
+    var phrases = mapped.filter(function (t) {
+      return t.length >= 4 && !aliasPhrases.has(t);
+    });
+    return {
+      toks: toks, keywords: keywords, secs: secs, text: text,
+      phrases: phrases, aliasTokens: aliasTokens
+    };
   }
 
   function search(question, opts) {
@@ -453,7 +526,7 @@
     }
 
     var bq = buildQuery(q);
-    var hits = kbSearch(bq.toks, topk, bq.phrases);
+    var hits = kbSearch(bq.toks, topk, bq.phrases, bq.aliasTokens);
     var keywords = bq.keywords;
     var secs = bq.secs;
 

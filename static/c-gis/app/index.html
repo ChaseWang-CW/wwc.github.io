@@ -100,6 +100,16 @@
       <p class="muted small">只影响栏目名、页码、章节说法；规范原文与译文保持原样。</p>
     </div>
 
+    <div class="panel" data-panel="reader">
+      <div class="panel-title">正文字号</div>
+      <div class="seg" id="fsSeg">
+        <button data-fs="0.9">小</button>
+        <button data-fs="1" class="on">标准</button>
+        <button data-fs="1.25">大</button>
+      </div>
+      <p class="muted small">只影响条款正文与译文的字号，适合现场戴手套、光线差时使用。</p>
+    </div>
+
     <div class="panel" data-panel="stats">
       <div class="panel-title">知识库</div>
       <div id="stats" class="stats"></div>
@@ -200,6 +210,7 @@
 </div>
 
 <script src="js/textutil.js"></script>
+<script src="js/aliases.js"></script>
 <script src="js/glossary.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/engine.js"></script>

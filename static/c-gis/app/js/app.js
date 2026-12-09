@@ -27,6 +27,8 @@
       pdfPrev: '‹ 上一页', pdfNext: '下一页 ›',
       indexLoading: '正在加载检索索引，请稍候…',
       indexReady: '检索索引已就绪',
+      fontSize: '正文字号',
+      sameSection: '同一条款的其他片段',
       updateBtn: '检查更新', updateNew: '发现新版本，点此刷新', updateLatest: '已是最新版本', updateOffline: '离线版无需检查更新',
       iosTitle: '装到 iPhone / iPad 桌面',
       iosSteps: [
@@ -56,6 +58,8 @@
       pdfPrev: '‹ Prev page', pdfNext: 'Next page ›',
       indexLoading: 'Loading the search index, one moment…',
       indexReady: 'Search index ready',
+      fontSize: 'Text size',
+      sameSection: 'Other parts of this clause',
       updateBtn: 'Check for updates', updateNew: 'New version available — tap to refresh', updateLatest: 'You are up to date', updateOffline: 'Offline build — no update check',
       iosTitle: 'Add to iPhone / iPad home screen',
       iosSteps: [
@@ -85,6 +89,8 @@
       pdfPrev: '‹ 이전 페이지', pdfNext: '다음 페이지 ›',
       indexLoading: '검색 색인을 불러오는 중입니다…',
       indexReady: '검색 색인 준비 완료',
+      fontSize: '본문 글자 크기',
+      sameSection: '같은 조항의 다른 부분',
       updateBtn: '업데이트 확인', updateNew: '새 버전이 있습니다 — 눌러서 새로고침', updateLatest: '최신 버전입니다', updateOffline: '오프라인 빌드 — 업데이트 확인 불필요',
       iosTitle: 'iPhone / iPad 홈 화면에 추가',
       iosSteps: [
@@ -108,6 +114,7 @@
     pdfLinks: {},
     pendingQuery: '',
     indexReady: false,
+    readerScale: 1,
     ready: false
   };
 
@@ -297,6 +304,7 @@
     if (savedHist) {
       try { state.history = JSON.parse(savedHist) || []; } catch (e) { state.history = []; }
     }
+    setReaderScale(parseFloat(sit('specai.readerScale') || '1'));
 
     setProgress(8, ui('loading'));
     var manifestRef = null;
@@ -311,7 +319,7 @@
       return loadJson('chunks.json');
     }).then(function (chunks) {
       // 条款文本先到就能显示界面；检索索引（3.7 MB）在后台继续加载
-      SpecEngine.init({ manifest: manifestRef, chunks: chunks, index: null });
+      SpecEngine.init({ manifest: manifestRef, chunks: chunks, index: null, extras: true });
       mark('specai:chunks-loaded');
       setProgress(100, '');
       state.ready = true;
@@ -445,7 +453,7 @@
     var titles = document.querySelectorAll('.view-title');
     if (titles[0]) titles[0].textContent = ui('docs');
     if (titles[1]) titles[1].textContent = state.lang === 'zh' ? '我的' : (state.lang === 'en' ? 'Me' : '내 정보');
-    var panelKeys = { history: 'history', lang: 'lang', stats: 'stats', pdf: 'pdfTitle', ios: 'iosTitle', install: 'install', about: 'about' };
+    var panelKeys = { history: 'history', lang: 'lang', reader: 'fontSize', stats: 'stats', pdf: 'pdfTitle', ios: 'iosTitle', install: 'install', about: 'about' };
     Object.keys(panelKeys).forEach(function (key) {
       var box = document.querySelector('[data-panel="' + key + '"] .panel-title');
       if (box) box.textContent = ui(panelKeys[key]);
@@ -559,6 +567,12 @@
       setLang(b.getAttribute('data-lang'));
     });
 
+    $('fsSeg').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-fs]');
+      if (!b) return;
+      setReaderScale(parseFloat(b.getAttribute('data-fs')));
+    });
+
     $('updateBtn').addEventListener('click', checkUpdate);
 
     $('historyList').addEventListener('click', function (e) {
@@ -579,6 +593,17 @@
       var b = e.target.closest('[data-chunk]');
       if (!b) return;
       openReader(parseInt(b.getAttribute('data-chunk'), 10));
+    });
+
+    $('readerBody').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-same]');
+      if (!b || !state.reader) return;
+      var id = parseInt(b.getAttribute('data-same'), 10);
+      var idx = state.reader.list.indexOf(id);
+      if (idx < 0) return;
+      state.reader.index = idx;
+      state.reader.chunkId = id;
+      renderReader();
     });
 
     $('readerBack').addEventListener('click', closeReader);
@@ -676,6 +701,19 @@
     if (state.lastQuery) doSearch(state.lastQuery);
     if (state.reader) renderReader();
     if (state.tocDocId) openToc(state.tocDocId, true);
+  }
+
+  /** 条款正文字号（只影响阅读器，现场戴手套/光线差时用） */
+  function setReaderScale(v) {
+    var scale = Math.max(0.8, Math.min(1.6, v || 1));
+    state.readerScale = scale;
+    sit('specai.readerScale', String(scale));
+    document.documentElement.style.setProperty('--reader-scale', String(scale));
+    var btns = document.querySelectorAll('#fsSeg button');
+    for (var i = 0; i < btns.length; i++) {
+      var on = Math.abs(parseFloat(btns[i].getAttribute('data-fs')) - scale) < 0.01;
+      btns[i].classList.toggle('on', on);
+    }
   }
 
   function switchView(view) {
@@ -918,6 +956,16 @@
             (t[2] ? ' · ' + esc(t[2]) : '') + '</div>';
         }).join('') + '</div>';
     }
+
+    // 同一条款被切到多个片段时，列出来便于对照阅读
+    var same = sameSectionChunks(row, 4);
+    if (same.length) {
+      html += '<div class="sec-label">' + esc(ui('sameSection')) + '</div><div class="same-sec">' +
+        same.map(function (r) {
+          var t = SpecText.cleanPageText(r.text || '').replace(/\s+/g, ' ').slice(0, 64);
+          return '<button data-same="' + r.id + '"><b>' + esc(r.sec || '') + '</b>' + esc(t) + '…</button>';
+        }).join('') + '</div>';
+    }
     $('readerBody').innerHTML = html;
     $('readerBody').scrollTop = 0;
 
@@ -926,8 +974,22 @@
     $('readerPage').hidden = !pdfOf(row.docId);
   }
 
-  function stepReader(delta) {
-    if (!state.reader) return;
+  /** 同一本规范里、section_no 相同但不同片段的条款（长条款常被切成多块） */
+  function sameSectionChunks(row, limit) {
+    limit = limit || 4;
+    if (!row.sec) return [];
+    var out = [];
+    var rows = SpecEngine.docChunks(row.docId);
+    for (var i = 0; i < rows.length && out.length < limit; i++) {
+      var r = rows[i];
+      if (r.id === row.id) continue;
+      if (r.sec !== row.sec) continue;
+      out.push(r);
+    }
+    return out;
+  }
+
+  function stepReader(delta) {    if (!state.reader) return;
     var i = state.reader.index + delta;
     if (i < 0 || i >= state.reader.list.length) return;
     state.reader.index = i;
