@@ -313,11 +313,36 @@
   }
 
   /**
-   * 排版归一（仅质量增强模式）：OCR 把表格按单元格拆成一列短行时，
-   * 把这类「每行一两个词」的碎片合并成正常段落，读起来才不会像乱码。
+   * 排版归一（仅质量增强模式）：
+   *   1) OCR 把表格按单元格拆成「一行一两个词」时，合并成正常段落
+   *   2) 目录式的裸编号行（42.2: / 5.2.2: / 6.8: / a)）并入相邻句子，避免出现
+   *      "limited to one range of 40 oc / 42.2: / 5.2.2: / 6.8: / to -25 oc." 这种碎片
    */
-  function tidyLayout(text) {
+  var RE_BARE_NUM = /^\(?\d+(?:\.\d+)*[:：.)]?$/;
+  var RE_BARE_LETTER = /^\(?[a-z][)）.:]?$/i;
+
+  function joinBareNumbers(text) {
     var lines = String(text || '').split('\n');
+    var out = [];
+    for (var i = 0; i < lines.length; i++) {
+      var raw = lines[i];
+      var t = raw.trim();
+      if (!t) continue;
+      var bare = RE_BARE_NUM.test(t) || (t.length <= 4 && RE_BARE_LETTER.test(t));
+      if (bare && out.length) {
+        out[out.length - 1] = out[out.length - 1].replace(/\s+$/, '') + ' ' + t;
+      } else if (bare) {
+        out.push(t);          // 段首就是编号：保留，不往前贴
+      } else {
+        out.push(raw);
+      }
+    }
+    return out.join('\n');
+  }
+
+  function tidyLayout(text) {
+    var out = joinBareNumbers(text);
+    var lines = out.split('\n');
     var nonEmpty = 0;
     var short = 0;
     for (var i = 0; i < lines.length; i++) {
@@ -326,13 +351,13 @@
       nonEmpty++;
       if (t.length <= 18) short++;
     }
-    if (nonEmpty < 6 || short / nonEmpty < 0.6) return text;
-    var out = [];
+    if (nonEmpty < 6 || short / nonEmpty < 0.6) return out;
+    var joined = [];
     for (var j = 0; j < lines.length; j++) {
       var s = lines[j].trim();
-      if (s) out.push(s);
+      if (s) joined.push(s);
     }
-    return out.join(' ');
+    return joined.join(' ');
   }
 
   function toItem(row, score, n, keywords, zhText, lang) {

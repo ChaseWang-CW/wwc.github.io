@@ -20,6 +20,9 @@
       allDocs: '全部规范', prev: '‹ 上一条', next: '下一条 ›', other: '其他',
       trans: '译文', terms: '术语',
       page: '原文页', pdfTitle: '原文 PDF（可选）',
+      share: '分享', fav: '收藏', favOn: '已收藏', favOff: '已取消收藏',
+      favTitle: '收藏的条款', noFav: '还没有收藏。打开条款后点右上角 ☆ 收藏。',
+      viewSourcePage: '查看原文第 {p} 页',
       pdfLink: '关联 PDF', pdfChange: '更换', pdfClear: '解除',
       pdfLinked: '已关联', pdfCancel: '已取消', noPdf: '这本规范还没有关联 PDF',
       pdfHint: '关联手机里的规范 PDF 后，条款页可以直接翻到原文那一页。PDF 体积大，不随安装包分发，需要你把桌面版 standard library 里的 PDF 放到手机上一次。',
@@ -51,6 +54,9 @@
       allDocs: 'All standards', prev: '‹ Previous', next: 'Next ›', other: 'Other',
       trans: 'Translation', terms: 'Terms',
       page: 'Source page', pdfTitle: 'Source PDF (optional)',
+      share: 'Share', fav: 'Favourite', favOn: 'Saved', favOff: 'Removed',
+      favTitle: 'Saved clauses', noFav: 'Nothing saved yet. Open a clause and tap ☆.',
+      viewSourcePage: 'View source page {p}',
       pdfLink: 'Link PDF', pdfChange: 'Change', pdfClear: 'Unlink',
       pdfLinked: 'Linked', pdfCancel: 'Cancelled', noPdf: 'No PDF linked for this standard',
       pdfHint: 'Link the standard PDF stored on your phone, then any clause can jump straight to its source page. PDFs are too large to bundle, so they are not shipped with the app.',
@@ -82,6 +88,9 @@
       allDocs: '전체 규격', prev: '‹ 이전', next: '다음 ›', other: '기타',
       trans: '번역', terms: '용어',
       page: '원문 페이지', pdfTitle: '원문 PDF (선택)',
+      share: '공유', fav: '즐겨찾기', favOn: '저장됨', favOff: '해제됨',
+      favTitle: '저장한 조항', noFav: '저장한 조항이 없습니다. 조항을 열고 오른쪽 위 ☆를 누르세요.',
+      viewSourcePage: '원문 {p}페이지 보기',
       pdfLink: 'PDF 연결', pdfChange: '변경', pdfClear: '해제',
       pdfLinked: '연결됨', pdfCancel: '취소됨', noPdf: '이 규격에는 PDF가 연결되어 있지 않습니다',
       pdfHint: '휴대폰에 있는 규격 PDF를 연결하면 조항에서 바로 원문 페이지를 볼 수 있습니다. PDF는 용량이 커서 앱에 포함되지 않습니다.',
@@ -115,6 +124,7 @@
     pendingQuery: '',
     indexReady: false,
     readerScale: 1,
+    favs: [],
     ready: false
   };
 
@@ -238,8 +248,28 @@
     }, 1300);
   }
 
-  function copyText(text) {
+  /** 系统分享：安卓走原生 Intent，iOS/浏览器走 Web Share，都没有就退回复制 */
+  function shareText(text) {
     try {
+      if (window.SpecNative && typeof SpecNative.share === 'function') {
+        SpecNative.share(String(text));
+        return true;
+      }
+    } catch (e) { /* fallthrough */ }
+    if (navigator.share) {
+      navigator.share({ text: String(text) }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;   // 用户自己取消，不打扰
+        copyText(text);
+        toast(ui('copied'));
+      });
+      return true;
+    }
+    copyText(text);
+    toast(ui('copied'));
+    return false;
+  }
+
+  function copyText(text) {    try {
       if (window.SpecNative && typeof SpecNative.copy === 'function') {
         SpecNative.copy(String(text));
         return true;
@@ -305,6 +335,10 @@
       try { state.history = JSON.parse(savedHist) || []; } catch (e) { state.history = []; }
     }
     setReaderScale(parseFloat(sit('specai.readerScale') || '1'));
+    var savedFavs = sit('specai.favs');
+    if (savedFavs) {
+      try { state.favs = JSON.parse(savedFavs) || []; } catch (e) { state.favs = []; }
+    }
 
     setProgress(8, ui('loading'));
     var manifestRef = null;
@@ -453,7 +487,7 @@
     var titles = document.querySelectorAll('.view-title');
     if (titles[0]) titles[0].textContent = ui('docs');
     if (titles[1]) titles[1].textContent = state.lang === 'zh' ? '我的' : (state.lang === 'en' ? 'Me' : '내 정보');
-    var panelKeys = { history: 'history', lang: 'lang', reader: 'fontSize', stats: 'stats', pdf: 'pdfTitle', ios: 'iosTitle', install: 'install', about: 'about' };
+    var panelKeys = { history: 'history', lang: 'lang', fav: 'favTitle', reader: 'fontSize', stats: 'stats', pdf: 'pdfTitle', ios: 'iosTitle', install: 'install', about: 'about' };
     Object.keys(panelKeys).forEach(function (key) {
       var box = document.querySelector('[data-panel="' + key + '"] .panel-title');
       if (box) box.textContent = ui(panelKeys[key]);
@@ -539,6 +573,15 @@
           }
           return;
         }
+        if (what === 'share') {
+          var it2 = findItem(chunkId);
+          if (it2) {
+            var msg = '《' + it2.title + '》\n' + it2.loc + '\n\n' + (it2.excerpt || it2.full_text || '');
+            if (it2.translation) msg += '\n\n【' + SpecI18n.t(state.lang, 'translation') + '】\n' + it2.translation;
+            shareText(msg);
+          }
+          return;
+        }
         if (what === 'expand') {
           card.classList.toggle('expanded');
           act.textContent = act.textContent === '收起' ? '展开' : '收起';
@@ -596,6 +639,12 @@
     });
 
     $('readerBody').addEventListener('click', function (e) {
+      var src = e.target.closest('[data-act="source"]');
+      if (src && state.reader) {
+        var r0 = SpecEngine.getChunk(state.reader.chunkId);
+        if (r0) openPdfViewer(r0.docId, r0.ps || 1);
+        return;
+      }
       var b = e.target.closest('[data-same]');
       if (!b || !state.reader) return;
       var id = parseInt(b.getAttribute('data-same'), 10);
@@ -607,6 +656,37 @@
     });
 
     $('readerBack').addEventListener('click', closeReader);
+
+    $('readerFav').addEventListener('click', function () {
+      if (!state.reader) return;
+      var row = SpecEngine.getChunk(state.reader.chunkId);
+      if (row) toggleFav(row);
+    });
+    $('readerShare').addEventListener('click', function () {
+      if (!state.reader) return;
+      var row = SpecEngine.getChunk(state.reader.chunkId);
+      if (!row) return;
+      var item = SpecEngine.itemFor(row, state.lang, (state.lastResult && state.lastResult.keywords) || []);
+      var msg = '《' + item.title + '》\n' + item.loc + '\n\n' + item.full_text;
+      if (item.translation) msg += '\n\n【' + SpecI18n.t(state.lang, 'translation') + '】\n' + item.translation;
+      shareText(msg);
+    });
+
+    $('favList').addEventListener('click', function (e) {
+      var item = e.target.closest('.fav-item');
+      if (!item) return;
+      var id = parseInt(item.getAttribute('data-fav'), 10);
+      if (e.target.closest('.del')) {
+        var i = favIndex(id);
+        if (i >= 0) state.favs.splice(i, 1);
+        sit('specai.favs', JSON.stringify(state.favs));
+        renderFavs();
+        updateFavButton();
+        rerenderCards();
+        return;
+      }
+      if (e.target.closest('.open')) openReader(id);
+    });
     $('readerCopy').addEventListener('click', function () {
       if (!state.reader) return;
       var r = SpecEngine.getChunk(state.reader.chunkId);
@@ -621,11 +701,7 @@
     $('nextBtn').addEventListener('click', function () { stepReader(1); });
 
     // ---- 原文页
-    $('readerPage').addEventListener('click', function () {
-      if (!state.reader) return;
-      var row = SpecEngine.getChunk(state.reader.chunkId);
-      if (row) openPdfViewer(row.docId, row.ps || 1);
-    });
+
     $('pdfBack').addEventListener('click', closePdfViewer);
     $('pdfPrev').addEventListener('click', function () { stepPdf(-1); });
     $('pdfNext').addEventListener('click', function () { stepPdf(1); });
@@ -658,10 +734,7 @@
         refreshPdfLinks();
         renderPdfPanel();
         rerenderCards();
-        if (state.reader) {
-          var row0 = SpecEngine.getChunk(state.reader.chunkId);
-          $('readerPage').hidden = !(row0 && pdfOf(row0.docId));
-        }
+        if (state.reader) updateFavButton();
         return;
       }
     });
@@ -692,6 +765,7 @@
     renderFilters();
     renderDocs();
     renderHistory();
+    renderFavs();
     applyLangToStatic();
     renderShell();
     renderPdfPanel();
@@ -809,7 +883,7 @@
     }
 
     return '' +
-      '<article class="card" data-chunk="' + it.chunk_id + '">' +
+      '<article class="card' + (isFav(it.chunk_id) ? ' fav' : '') + '" data-chunk="' + it.chunk_id + '">' +
       '<div class="card-top">' +
       '<span class="badge">' + idx + '</span>' +
       '<div class="card-title">《' + esc(it.title) + '》</div>' +
@@ -825,6 +899,7 @@
       '<div class="card-actions">' +
       '<button class="primary" data-act="open">' + esc(ui('open')) + '</button>' +
       (pdfOf(it.doc_id) ? '<button data-act="page">' + esc(ui('page')) + '</button>' : '') +
+      '<button data-act="share">' + esc(ui('share')) + '</button>' +
       '<button data-act="copy">' + esc(ui('copyLoc')) + '</button>' +
       '</div>' +
       '</article>';
@@ -912,6 +987,68 @@
     window.scrollTo(0, 0);
   }
 
+  /* ------------------------------------------------------------ 收藏 */
+
+  function favIndex(chunkId) {
+    for (var i = 0; i < state.favs.length; i++) {
+      if (state.favs[i].id === chunkId) return i;
+    }
+    return -1;
+  }
+
+  function isFav(chunkId) { return favIndex(chunkId) >= 0; }
+
+  function toggleFav(row) {
+    var i = favIndex(row.id);
+    if (i >= 0) {
+      state.favs.splice(i, 1);
+      toast(ui('favOff'));
+    } else {
+      var item = SpecEngine.itemFor(row, state.lang, []);
+      state.favs.unshift({
+        id: row.id,
+        docId: row.docId,
+        sec: row.sec || '',
+        title: item.title,
+        loc: item.loc,
+        snippet: String(item.full_text || '').replace(/\s+/g, ' ').slice(0, 90),
+        at: Date.now()
+      });
+      if (state.favs.length > 100) state.favs.length = 100;
+      toast(ui('favOn'));
+    }
+    sit('specai.favs', JSON.stringify(state.favs));
+    renderFavs();
+    updateFavButton();
+    rerenderCards();
+  }
+
+  function renderFavs() {
+    var el = $('favList');
+    if (!el) return;
+    if (!state.favs.length) {
+      el.innerHTML = '<p class="muted small">' + esc(ui('noFav')) + '</p>';
+      return;
+    }
+    el.innerHTML = state.favs.slice(0, 30).map(function (f) {
+      return '<div class="fav-item" data-fav="' + f.id + '">' +
+        '<button class="open">' +
+        '<span class="fav-loc">' + esc(f.loc || f.title) + '</span>' +
+        '<span class="fav-txt">' + esc(f.snippet || '') + '</span>' +
+        '</button>' +
+        '<button class="del" aria-label="remove">✕</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  function updateFavButton() {
+    var btn = $('readerFav');
+    if (!btn) return;
+    var on = state.reader ? isFav(state.reader.chunkId) : false;
+    btn.textContent = on ? '★' : '☆';
+    btn.classList.toggle('on', on);
+  }
+
   /* ------------------------------------------------------------ 阅读器 */
 
   function openReader(chunkId) {
@@ -966,12 +1103,16 @@
           return '<button data-same="' + r.id + '"><b>' + esc(r.sec || '') + '</b>' + esc(t) + '…</button>';
         }).join('') + '</div>';
     }
+    if (pdfOf(row.docId)) {
+      html += '<div class="source-row"><button data-act="source">' +
+        esc(ui('viewSourcePage').replace('{p}', String(row.ps || 1))) + '</button></div>';
+    }
     $('readerBody').innerHTML = html;
     $('readerBody').scrollTop = 0;
 
     $('prevBtn').disabled = state.reader.index <= 0;
     $('nextBtn').disabled = state.reader.index >= state.reader.list.length - 1;
-    $('readerPage').hidden = !pdfOf(row.docId);
+    updateFavButton();
   }
 
   /** 同一本规范里、section_no 相同但不同片段的条款（长条款常被切成多块） */
@@ -1199,8 +1340,7 @@
       renderPdfPanel();
       rerenderCards();
       if (state.reader) {
-        var row = SpecEngine.getChunk(state.reader.chunkId);
-        $('readerPage').hidden = !(row && pdfOf(row.docId));
+        updateFavButton();
       }
       if (ok) toast(ui('pdfLinked') + ' · ' + pages + ' ' + ui('pages'));
       else if (message) toast(message);

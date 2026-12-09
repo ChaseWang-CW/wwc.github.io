@@ -100,6 +100,11 @@
       <p class="muted small">只影响栏目名、页码、章节说法；规范原文与译文保持原样。</p>
     </div>
 
+    <div class="panel" data-panel="fav">
+      <div class="panel-title">收藏的条款</div>
+      <div id="favList" class="fav-list"></div>
+    </div>
+
     <div class="panel" data-panel="reader">
       <div class="panel-title">正文字号</div>
       <div class="seg" id="fsSeg">
@@ -176,8 +181,9 @@
       <b id="readerDoc"></b>
       <span id="readerLoc"></span>
     </div>
-    <button id="readerPage" class="icon-btn" aria-label="原文页" hidden>
-      <svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M6 2h7l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 12h6M9 15h6M9 18h4" stroke="currentColor" stroke-width="1.4"/></svg>
+    <button id="readerFav" class="icon-btn" aria-label="收藏">☆</button>
+    <button id="readerShare" class="icon-btn" aria-label="分享">
+      <svg viewBox="0 0 24 24" style="width:19px;height:19px"><path d="M12 16V4m0 0l-4 4m4-4l4 4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 14v5h14v-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
     </button>
     <button id="readerCopy" class="icon-btn" aria-label="复制">⧉</button>
   </header>
