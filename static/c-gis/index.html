@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<title>C-GIS 规范检索 · 安卓版下载</title>
+<style>
+  :root{
+    --accent:#2563eb; --accent-2:#0ea5e9; --bg:#f4f6fb; --card:#fff;
+    --text:#0f172a; --muted:#64748b; --border:#e4e8f0;
+    --shadow:0 1px 2px rgba(15,23,42,.06), 0 10px 30px rgba(15,23,42,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0b1220; --card:#131c2e; --text:#e6edf7; --muted:#93a3b8; --border:#22304a; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Roboto,sans-serif;
+    line-height:1.6;font-size:15px;-webkit-text-size-adjust:100%}
+  .wrap{max-width:680px;margin:0 auto;padding:0 16px 48px}
+  .hero{display:flex;gap:14px;align-items:center;padding:28px 0 18px}
+  .hero img{width:72px;height:72px;border-radius:18px;box-shadow:var(--shadow);flex:none}
+  .hero h1{margin:0;font-size:22px;line-height:1.25}
+  .hero p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;
+    box-shadow:var(--shadow);padding:18px;margin-bottom:14px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;height:52px;border-radius:14px;background:var(--accent);color:#fff;
+    text-decoration:none;font-weight:700;font-size:17px;border:0;
+    transition:transform .12s ease, filter .12s ease}
+  .btn:active{transform:scale(.985);filter:brightness(.95)}
+  .btn small{font-weight:500;font-size:12px;opacity:.85}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;
+    color:var(--muted);font-size:12px}
+  .meta span{background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:3px 10px}
+  .qr{display:flex;gap:16px;align-items:center}
+  .qr canvas{width:132px;height:132px;border-radius:10px;background:#fff;padding:6px;flex:none}
+  .qr .txt{min-width:0}
+  .qr .txt b{display:block;font-size:14px;margin-bottom:4px}
+  .qr .url{word-break:break-all;color:var(--muted);font-size:12px;line-height:1.45}
+  .copy{margin-top:8px;padding:6px 12px;border-radius:9px;border:1px solid var(--border);
+    background:transparent;color:var(--accent);font-size:12.5px;cursor:pointer}
+  h2{font-size:14px;letter-spacing:.04em;color:var(--muted);margin:0 0 10px;font-weight:700}
+  ol,ul{margin:0;padding-left:20px}
+  li{margin:6px 0}
+  .steps li{margin:10px 0}
+  .warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;
+    padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+  @media (prefers-color-scheme: dark){
+    .warn{background:#241a10;border-color:#5b3a12;color:#f8c98a}
+  }
+  .warn b{display:block;margin-bottom:4px}
+  .warn .hl{font-weight:700}
+  code{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px;
+    background:var(--bg);border:1px solid var(--border);border-radius:6px;
+    padding:6px 8px;display:block;word-break:break-all;margin-top:6px;color:var(--muted)}
+  .feat{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .feat div{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:13px}
+  .feat b{display:block;font-size:13px}
+  .feat span{color:var(--muted);font-size:11.5px}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 0 0}
+  @media (max-width:420px){ .qr{flex-direction:column;align-items:flex-start} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <img src="icon.png" alt="应用图标">
+    <div>
+      <h1>C-GIS 规范检索 · 安卓版</h1>
+      <p>柜式气体绝缘开关设备 IEC 规范查询 · 全离线 · 无需登录</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <a class="btn" href="C-GIS-StandardsFinder.apk" download="C-GIS规范检索-1.5.0.apk">
+      下载安装包 <small>3.3 MB</small>
+    </a>
+    <div class="meta">
+      <span>Android 7.0+</span>
+      <span>版本 1.5.0</span>
+      <span>零权限 · 不联网</span>
+      <span>2026-12-09</span>
+    </div>
+  </div>
+
+  <div class="card qr">
+    <canvas id="qr" width="264" height="264" aria-label="下载二维码"></canvas>
+    <div class="txt">
+      <b>手机扫码直接下载</b>
+      <div class="url" id="url">正在获取地址…</div>
+      <button class="copy" id="copyBtn">复制链接</button>
+    </div>
+  </div>
+
+  <div class="warn">
+    <b>用手机浏览器打开，不要用微信直接点</b>
+    微信/QQ 内置浏览器不允许安装 apk。扫码或复制链接后，请在
+    <span class="hl">系统浏览器</span>（Chrome / 夸克 / 系统自带）里打开再下载。
+    Chrome 可能会提示「此类文件可能有害」，选择「仍然下载 / 保留」即可。
+  </div>
+
+  <div class="card">
+    <h2>安装三步</h2>
+    <ol class="steps">
+      <li>在本页点「下载安装包」，保存到手机（约 3.3 MB）。</li>
+      <li>在「文件管理 → 下载」里点开这个 apk，按提示允许「未知来源应用」安装。</li>
+      <li>桌面出现「C-GIS规范检索」，打开即用；飞行模式下也能检索。</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>它是什么</h2>
+    <div class="feat">
+      <div><b>4 本 IEC 标准</b><span>62271-1 / -100 / -102 / -200，共 927 条条款</span></div>
+      <div><b>中 / 英 / 韩提问</b><span>跨语言术语扩展，问中文也能命中英文原文</span></div>
+      <div><b>出处一步到位</b><span>第几章 · 第几条 · 第几页，可复制引用</span></div>
+      <div><b>原文 + 中文译文</b><span>译文随条款显示，专业术语人工对照</span></div>
+      <div><b>原文页翻页</b><span>关联一次 PDF，条款直跳原件那一页</span></div>
+      <div><b>全离线</b><span>零权限、不联网、不需要账号</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>文件校验（可选）</h2>
+    <div style="font-size:13px;color:var(--muted)">下载后如需确认文件完整，可核对 SHA-256：</div>
+    <code id="sha">843564f149e59a4e7c9013261810d8040ff1d5e1cab2c6f6a83fb505b1e6722c</code>
+  </div>
+
+  <footer>
+    如无法安装，或需要 iOS/电脑版，请联系分享者获取。
+  </footer>
+</div>
+
+<script src="qrcode.js"></script>
+<script>
+(function () {
+  var url = location.href.split('#')[0].split('?')[0];
+  var urlEl = document.getElementById('url');
+  var canvas = document.getElementById('qr');
+  urlEl.textContent = url;
+
+  // 生成二维码：file:// 打开时没有可扫的网址，隐藏二维码区域
+  try {
+    if (/^https?:/i.test(url) && window.qrcode) {
+      var qr = qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      var count = qr.getModuleCount();
+      var ctx = canvas.getContext('2d');
+      var size = canvas.width;
+      var pad = 16;
+      var cell = (size - pad * 2) / count;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#0f172a';
+      for (var r = 0; r < count; r++) {
+        for (var c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) {
+            ctx.fillRect(pad + c * cell, pad + r * cell, Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+    } else {
+      canvas.style.display = 'none';
+      document.querySelector('.qr .txt b').textContent = '把本页放到网址上即可扫码分享';
+    }
+  } catch (e) {
+    canvas.style.display = 'none';
+  }
+
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    var t = document.getElementById('copyBtn');
+    function done(ok) { t.textContent = ok ? '已复制' : '复制失败'; setTimeout(function () { t.textContent = '复制链接'; }, 1400); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); });
+    } else {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = url; document.body.appendChild(ta); ta.select();
+        done(document.execCommand('copy')); document.body.removeChild(ta);
+      } catch (e) { done(false); }
+    }
+  });
+})();
+</script>
+</body>
+</html>
