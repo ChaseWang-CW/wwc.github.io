@@ -21,6 +21,7 @@
       trans: '译文', terms: '术语',
       page: '原文页', pdfTitle: '原文 PDF（可选）',
       share: '分享', fav: '收藏', favOn: '已收藏', favOff: '已取消收藏',
+      cite: '引用', citeLabel: '标准引用', citeCopy: '复制引用', citeCopyPage: '引用（含页码）',
       favTitle: '收藏的条款', noFav: '还没有收藏。打开条款后点右上角 ☆ 收藏。',
       viewSourcePage: '查看原文第 {p} 页',
       pdfLink: '关联 PDF', pdfChange: '更换', pdfClear: '解除',
@@ -55,6 +56,7 @@
       trans: 'Translation', terms: 'Terms',
       page: 'Source page', pdfTitle: 'Source PDF (optional)',
       share: 'Share', fav: 'Favourite', favOn: 'Saved', favOff: 'Removed',
+      cite: 'Cite', citeLabel: 'Standard citation', citeCopy: 'Copy citation', citeCopyPage: 'Citation with page',
       favTitle: 'Saved clauses', noFav: 'Nothing saved yet. Open a clause and tap ☆.',
       viewSourcePage: 'View source page {p}',
       pdfLink: 'Link PDF', pdfChange: 'Change', pdfClear: 'Unlink',
@@ -89,6 +91,7 @@
       trans: '번역', terms: '용어',
       page: '원문 페이지', pdfTitle: '원문 PDF (선택)',
       share: '공유', fav: '즐겨찾기', favOn: '저장됨', favOff: '해제됨',
+      cite: '인용', citeLabel: '표준 인용', citeCopy: '인용 복사', citeCopyPage: '인용(페이지 포함)',
       favTitle: '저장한 조항', noFav: '저장한 조항이 없습니다. 조항을 열고 오른쪽 위 ☆를 누르세요.',
       viewSourcePage: '원문 {p}페이지 보기',
       pdfLink: 'PDF 연결', pdfChange: '변경', pdfClear: '해제',
@@ -566,17 +569,20 @@
         if (what === 'copy') {
           var item = findItem(chunkId);
           if (item) {
-            var txt = '《' + item.title + '》 ' + item.loc;
-            if (item.page) txt += ' ';
-            copyText(txt);
-            toast(ui('copied'));
+            var cite = window.SpecCite
+              ? window.SpecCite.of(item, { page: false, lang: state.lang })
+              : ('《' + item.title + '》 ' + item.loc);
+            copyText(cite);
+            toast(ui('copied') + '：' + cite);
           }
           return;
         }
         if (what === 'share') {
           var it2 = findItem(chunkId);
           if (it2) {
-            var msg = '《' + it2.title + '》\n' + it2.loc + '\n\n' + (it2.excerpt || it2.full_text || '');
+            var msg = '';
+            if (window.SpecCite) msg += window.SpecCite.of(it2, { page: true, lang: state.lang }) + '\n';
+            msg += '《' + it2.title + '》\n' + it2.loc + '\n\n' + (it2.excerpt || it2.full_text || '');
             if (it2.translation) msg += '\n\n【' + SpecI18n.t(state.lang, 'translation') + '】\n' + it2.translation;
             shareText(msg);
           }
@@ -645,6 +651,18 @@
         if (r0) openPdfViewer(r0.docId, r0.ps || 1);
         return;
       }
+      var citeBtn = e.target.closest('[data-act="cite"], [data-act="cite-page"]');
+      if (citeBtn && state.reader && window.SpecCite) {
+        var rc = SpecEngine.getChunk(state.reader.chunkId);
+        if (rc) {
+          var withPage = citeBtn.getAttribute('data-act') === 'cite-page';
+          var citem = SpecEngine.itemFor(rc, state.lang, []);
+          var c = window.SpecCite.of(citem, { page: withPage, lang: state.lang });
+          copyText(c);
+          toast(ui('copied') + '：' + c);
+        }
+        return;
+      }
       var b = e.target.closest('[data-same]');
       if (!b || !state.reader) return;
       var id = parseInt(b.getAttribute('data-same'), 10);
@@ -667,7 +685,9 @@
       var row = SpecEngine.getChunk(state.reader.chunkId);
       if (!row) return;
       var item = SpecEngine.itemFor(row, state.lang, (state.lastResult && state.lastResult.keywords) || []);
-      var msg = '《' + item.title + '》\n' + item.loc + '\n\n' + item.full_text;
+      var msg = '';
+      if (window.SpecCite) msg += window.SpecCite.of(item, { page: true, lang: state.lang }) + '\n';
+      msg += '《' + item.title + '》\n' + item.loc + '\n\n' + item.full_text;
       if (item.translation) msg += '\n\n【' + SpecI18n.t(state.lang, 'translation') + '】\n' + item.translation;
       shareText(msg);
     });
@@ -900,7 +920,7 @@
       '<button class="primary" data-act="open">' + esc(ui('open')) + '</button>' +
       (pdfOf(it.doc_id) ? '<button data-act="page">' + esc(ui('page')) + '</button>' : '') +
       '<button data-act="share">' + esc(ui('share')) + '</button>' +
-      '<button data-act="copy">' + esc(ui('copyLoc')) + '</button>' +
+      '<button data-act="copy">' + esc(ui('cite')) + '</button>' +
       '</div>' +
       '</article>';
   }
@@ -1106,6 +1126,17 @@
     if (pdfOf(row.docId)) {
       html += '<div class="source-row"><button data-act="source">' +
         esc(ui('viewSourcePage').replace('{p}', String(row.ps || 1))) + '</button></div>';
+    }
+
+    // 标准引用：给报告/邮件用的规范化写法
+    if (window.SpecCite) {
+      html += '<div class="sec-label">' + esc(ui('citeLabel')) + '</div>' +
+        '<div class="cite-box" id="citeBox">' +
+        esc(window.SpecCite.of(item, { page: false, lang: state.lang })) + '</div>' +
+        '<div class="cite-actions">' +
+        '<button data-act="cite">' + esc(ui('citeCopy')) + '</button>' +
+        '<button data-act="cite-page">' + esc(ui('citeCopyPage')) + '</button>' +
+        '</div>';
     }
     $('readerBody').innerHTML = html;
     $('readerBody').scrollTop = 0;
