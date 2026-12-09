@@ -25,6 +25,9 @@
       pdfHint: '关联手机里的规范 PDF 后，条款页可以直接翻到原文那一页。PDF 体积大，不随安装包分发，需要你把桌面版 standard library 里的 PDF 放到手机上一次。',
       pdfMismatch: '页数与规范不一致', pdfOnlyApp: '（原文翻页需在 Android app 内使用）',
       pdfPrev: '‹ 上一页', pdfNext: '下一页 ›',
+      indexLoading: '正在加载检索索引，请稍候…',
+      indexReady: '检索索引已就绪',
+      updateBtn: '检查更新', updateNew: '发现新版本，点此刷新', updateLatest: '已是最新版本', updateOffline: '离线版无需检查更新',
       iosTitle: '装到 iPhone / iPad 桌面',
       iosSteps: [
         '用 Safari 打开本页（微信/QQ 里点右上角「在浏览器打开」）。',
@@ -51,6 +54,9 @@
       pdfHint: 'Link the standard PDF stored on your phone, then any clause can jump straight to its source page. PDFs are too large to bundle, so they are not shipped with the app.',
       pdfMismatch: 'page count differs', pdfOnlyApp: '(source-page view requires the Android app)',
       pdfPrev: '‹ Prev page', pdfNext: 'Next page ›',
+      indexLoading: 'Loading the search index, one moment…',
+      indexReady: 'Search index ready',
+      updateBtn: 'Check for updates', updateNew: 'New version available — tap to refresh', updateLatest: 'You are up to date', updateOffline: 'Offline build — no update check',
       iosTitle: 'Add to iPhone / iPad home screen',
       iosSteps: [
         'Open this page in Safari (in WeChat/QQ tap “Open in browser”).',
@@ -77,6 +83,9 @@
       pdfHint: '휴대폰에 있는 규격 PDF를 연결하면 조항에서 바로 원문 페이지를 볼 수 있습니다. PDF는 용량이 커서 앱에 포함되지 않습니다.',
       pdfMismatch: '페이지 수가 다름', pdfOnlyApp: '(원문 보기는 Android 앱에서만 지원)',
       pdfPrev: '‹ 이전 페이지', pdfNext: '다음 페이지 ›',
+      indexLoading: '검색 색인을 불러오는 중입니다…',
+      indexReady: '검색 색인 준비 완료',
+      updateBtn: '업데이트 확인', updateNew: '새 버전이 있습니다 — 눌러서 새로고침', updateLatest: '최신 버전입니다', updateOffline: '오프라인 빌드 — 업데이트 확인 불필요',
       iosTitle: 'iPhone / iPad 홈 화면에 추가',
       iosSteps: [
         'Safari에서 이 페이지를 엽니다 (위챗/QQ에서는 오른쪽 위 “브라우저에서 열기”).',
@@ -97,6 +106,8 @@
     reader: null,
     pdf: null,
     pdfLinks: {},
+    pendingQuery: '',
+    indexReady: false,
     ready: false
   };
 
@@ -122,8 +133,29 @@
     }
   }
 
+  /** 文档的稳定标识：manifest 里的 key（标题派生），老数据没有 key 时退回数字 id */
+  function docKey(docId) {
+    var d = SpecEngine.getDoc(parseInt(docId, 10)) || SpecEngine.getDoc(docId);
+    if (d && d.key) return d.key;
+    return String(docId);
+  }
+
+  /**
+   * 取某本文档的 PDF 关联。
+   * 优先用稳定 key；同时兼容旧版按数字 id 存的关联（重导数据导致 id 变了也不会丢）。
+   */
   function pdfOf(docId) {
+    var key = docKey(docId);
+    if (state.pdfLinks[key]) return state.pdfLinks[key];
     return state.pdfLinks[String(docId)] || null;
+  }
+
+  /** 关联实际存在的那把 key：旧数据存在数字 id 下时，渲染仍要用旧 key 取文件 */
+  function pdfLinkKey(docId) {
+    var key = docKey(docId);
+    if (state.pdfLinks[key]) return key;
+    if (state.pdfLinks[String(docId)]) return String(docId);
+    return key;
   }
 
   /* ------------------------------------------------------------ iOS / PWA */
@@ -239,6 +271,10 @@
     return null;
   }
 
+  function mark(name) {
+    try { if (window.performance && performance.mark) performance.mark(name); } catch (e) { }
+  }
+
   function loadJson(name) {
     return fetch('data/' + name, { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error(name + ' ' + r.status);
@@ -263,35 +299,59 @@
     }
 
     setProgress(8, ui('loading'));
+    var manifestRef = null;
     loadJson('manifest.json').then(function (manifest) {
-      setProgress(22, ui('loading'));
-      return Promise.all([loadJson('glossary.json'), loadJson('i18n.json')]).then(function (r) {
-        SpecGlossary.init(r[0]);
-        SpecI18n.init(r[1]);
-        setProgress(38, ui('loading'));
-        return Promise.all([loadJson('chunks.json'), loadJson('index.json')]).then(function (d) {
-          setProgress(80, ui('loading'));
-          SpecEngine.init({ manifest: manifest, chunks: d[0], index: d[1] });
-          return manifest;
-        });
-      });
-    }).then(function (manifest) {
+      manifestRef = manifest;
+      setProgress(20, ui('loading'));
+      return Promise.all([loadJson('glossary.json'), loadJson('i18n.json')]);
+    }).then(function (r) {
+      SpecGlossary.init(r[0]);
+      SpecI18n.init(r[1]);
+      setProgress(34, ui('loading'));
+      return loadJson('chunks.json');
+    }).then(function (chunks) {
+      // 条款文本先到就能显示界面；检索索引（3.7 MB）在后台继续加载
+      SpecEngine.init({ manifest: manifestRef, chunks: chunks, index: null });
+      mark('specai:chunks-loaded');
       setProgress(100, '');
       state.ready = true;
-      initChrome(manifest);
-      setTimeout(function () { $('splash').classList.add('hide'); }, 120);
-      setTimeout(function () { $('splash').hidden = true; }, 500);
+      initChrome(manifestRef);
+      mark('specai:ui-ready');
+      setTimeout(function () { $('splash').classList.add('hide'); }, 100);
+      setTimeout(function () { $('splash').hidden = true; }, 460);
       registerSW();
       if (window.SpecNative && SpecNative.ready) {
         try { SpecNative.ready(); } catch (e) {}
       }
+      return loadJson('index.json');
+    }).then(function (index) {
+      var ok = SpecEngine.setIndex(index);
+      state.indexReady = ok;
+      mark('specai:index-ready');
+      updateIndexBadge();
+      renderMe();
+      if (ok && state.pendingQuery) {
+        var q = state.pendingQuery;
+        state.pendingQuery = null;
+        doSearch(q);
+      }
+      if (ok) toast(ui('indexReady'));
     }).catch(function (err) {
       console.error(err);
       setProgress(5, ui('loadFail'));
     });
   }
 
+  /** 索引没就绪时，搜索框旁边显示一个轻提示 */
+  function updateIndexBadge() {
+    var badge = $('indexBadge');
+    if (!badge) return;
+    badge.hidden = !!state.indexReady;
+    badge.textContent = ui('indexLoading');
+  }
+
   function initChrome(manifest) {
+    state.manifest = manifest;
     $('langBtn').textContent = state.lang === 'zh' ? '中' : (state.lang === 'en' ? 'EN' : '한');
     syncTopHeight();
     refreshPdfLinks();
@@ -499,6 +559,8 @@
       setLang(b.getAttribute('data-lang'));
     });
 
+    $('updateBtn').addEventListener('click', checkUpdate);
+
     $('historyList').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-h]');
       if (!b) return;
@@ -563,10 +625,18 @@
       }
       if (clear) {
         var k2 = clear.getAttribute('data-pdf-clear');
-        try { nativeApi().unlinkPdf(k2); } catch (err) { /* ignore */ }
-        delete state.pdfLinks[k2];
+        var legacyId = clear.getAttribute('data-pdf-id');
+        try {
+          nativeApi().unlinkPdf(k2);
+          if (legacyId && legacyId !== k2) nativeApi().unlinkPdf(legacyId);   // 清理旧版按数字 id 存的关联
+        } catch (err) { /* ignore */ }
+        refreshPdfLinks();
         renderPdfPanel();
         rerenderCards();
+        if (state.reader) {
+          var row0 = SpecEngine.getChunk(state.reader.chunkId);
+          $('readerPage').hidden = !(row0 && pdfOf(row0.docId));
+        }
         return;
       }
     });
@@ -634,6 +704,13 @@
   function doSearch(question) {
     var q = String(question || '').trim();
     if (!q) { $('q').focus(); return; }
+    if (!SpecEngine.isIndexReady()) {
+      // 索引还在后台加载：记住这次查询，就绪后自动执行
+      state.pendingQuery = q;
+      updateIndexBadge();
+      toast(ui('indexLoading'));
+      return;
+    }
     state.lastQuery = q;
     $('q').value = q;
 
@@ -870,7 +947,7 @@
   function pdfUrlFor(docId, page) {
     var dpr = window.devicePixelRatio || 1;
     var w = Math.round(Math.min(2200, Math.max(640, window.innerWidth * dpr)));
-    return nativeApi().pdfPageUrl(String(docId), page, w);
+    return nativeApi().pdfPageUrl(pdfLinkKey(docId), page, w);
   }
 
   function openPdfViewer(docId, page) {
@@ -946,6 +1023,7 @@
 
     var html = SpecEngine.listDocs().map(function (d) {
       var link = pdfOf(d.id);
+      var key = d.key || String(d.id);      // 稳定 key：重导数据后 id 变了也不会丢关联
       var stClass = 'st';
       var stText;
       if (link) {
@@ -964,9 +1042,9 @@
         '</div>' +
         '<div class="pdf-act">' +
         (link
-          ? '<button data-pdf-pick="' + d.id + '" class="on">' + esc(ui('pdfChange')) + '</button>' +
-            '<button data-pdf-clear="' + d.id + '">' + esc(ui('pdfClear')) + '</button>'
-          : '<button data-pdf-pick="' + d.id + '">' + esc(ui('pdfLink')) + '</button>') +
+          ? '<button data-pdf-pick="' + esc(key) + '" class="on">' + esc(ui('pdfChange')) + '</button>' +
+            '<button data-pdf-clear="' + esc(key) + '" data-pdf-id="' + d.id + '">' + esc(ui('pdfClear')) + '</button>'
+          : '<button data-pdf-pick="' + esc(key) + '">' + esc(ui('pdfLink')) + '</button>') +
         '</div>' +
         '</div>';
     }).join('');
@@ -980,6 +1058,38 @@
   }
 
   /* ------------------------------------------------------------ 我的 */
+
+  /** 与站点根目录的 version.json 比较构建时间，判断有没有新版本 */
+  function checkUpdate() {
+    var msg = $('updateMsg');
+    if (window.SpecNative) { msg.textContent = ui('updateOffline'); return; }
+    msg.textContent = '…';
+    fetch('../version.json', { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('no version.json');
+      return r.json();
+    }).then(function (v) {
+      var here = (state.manifest && state.manifest.built) || '';
+      if (v.built && here && v.built !== here) {
+        msg.textContent = '';
+        var b = document.createElement('button');
+        b.className = 'link-btn';
+        b.textContent = ui('updateNew');
+        b.addEventListener('click', function () {
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+            navigator.serviceWorker.getRegistration().then(function (r) {
+              if (r) { try { r.update(); } catch (e) {} }
+            });
+          }
+          setTimeout(function () { location.reload(); }, 400);
+        });
+        msg.appendChild(b);
+      } else {
+        msg.textContent = ui('updateLatest');
+      }
+    }).catch(function () {
+      msg.textContent = ui('updateOffline');
+    });
+  }
 
   function renderMe() {
     var s = SpecEngine.stats();

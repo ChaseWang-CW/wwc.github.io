@@ -11,6 +11,7 @@
   var ALIAS = new Map();      // 任意写法(小写) -> 规范中文词
   var ALIAS_KEYS = [];        // 按长度倒序的全部别名
   var SYNONYMS = {};
+  var GENERIC = new Set();    // 泛词：有专指术语时丢弃，避免稀释关键词
 
   var HANGUL = /[\uac00-\ud7af]/;
   var EN_SHAPE = /^[A-Za-z][A-Za-z0-9 \-/.]*$/;
@@ -19,6 +20,7 @@
   function init(data) {
     TERMS = (data && data.terms) || [];
     SYNONYMS = (data && data.synonyms) || {};
+    GENERIC = new Set((data && data.generic) || []);
     VARIANTS = new Map();
     ALIAS = new Map();
 
@@ -89,7 +91,10 @@
     for (var n = 0; n < out.length; n++) {
       if (!seen.has(out[n])) { seen.add(out[n]); uniq.push(out[n]); }
     }
-    return uniq;
+
+    // 有专指术语时丢掉泛词（"试验""表格""标准"…），避免稀释关键词
+    var specific = uniq.filter(function (w) { return !GENERIC.has(w); });
+    return specific.length ? specific : uniq;
   }
 
   /** 给定规范中文词，返回其在中文/英文/韩文中的全部写法。 */

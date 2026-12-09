@@ -19,6 +19,29 @@
   var reLatin = /[A-Za-z]/g;
   var reSpace = /[ \t]+/g;
 
+  // 带单位的数值：80 kA / 10 K / 1.5 kV / 70K / 12,5 kV / 50 %
+  // 与桌面版 textutil.py 的 _re_qty 完全一致
+  var reQty = /(\d+(?:[.,]\d+)?)\s*(kv|v|mv|ma|ka|a|mm|cm|km|kg|mg|g|mhz|khz|hz|ms|kpa|mpa|pa|kva|mva|var|kw|mw|kj|wh|kwh|nm|kn|n|min|h|s|m|k|j|w|va|bar|%|deg|\u00b0c|\u2103)/g;
+  // IP 防护等级：IP2X / IP3X / IP65 / IP2XC
+  var reIpcode = /ip\s?([0-9]{1,2})\s?([a-d])?/g;
+
+  // Python 的 \b 是 Unicode 感知的（汉字算 word 字符），JS 的 \w 只认 ASCII。
+  // 为了和桌面版逐字一致，这里自己判断词边界。
+  var reUnicodeWord = null;
+  try {
+    reUnicodeWord = new RegExp('[\\p{L}\\p{N}_]', 'u');
+  } catch (e) {
+    reUnicodeWord = null;
+  }
+  var reAsciiWord = /[A-Za-z0-9_]/;
+  var reCjkWord = /[\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u3040-\u30ff]/;
+
+  function isWordChar(ch) {
+    if (!ch) return false;
+    if (reUnicodeWord) return reUnicodeWord.test(ch);
+    return reAsciiWord.test(ch) || reCjkWord.test(ch);
+  }
+
   var STOP_BIGRAMS = new Set(
     ('的规 规定 定中 中的 本文 文件 以及 及其 或者 并且 但是 因此 如果 可以 应当 应该 ' +
       '不得 必须 进行 采用 使用 符合 满足 要求 相关 有关 上述 如下 其中 对于 关于 由于 ' +
@@ -74,6 +97,24 @@
           if (!STOP_BIGRAMS.has(bg) && bg.trim()) out.push(bg);
         }
       }
+    }
+
+    // 数值 + 单位：「80 kA」-> q80ka，让「按 80kA 问」也能命中原文的 80 kA
+    reQty.lastIndex = 0;
+    while ((m = reQty.exec(t)) !== null) {
+      var num = m[1].replace(/,/g, '.');
+      var unit = m[2].toLowerCase().replace(/\u00b0c|\u2103/g, 'c');
+      out.push('q' + num + unit);
+    }
+
+    // IP 等级：「IP2X」-> ip2x（按 Python 的 Unicode 词边界取舍）
+    reIpcode.lastIndex = 0;
+    while ((m = reIpcode.exec(t)) !== null) {
+      var start = m.index;
+      var end = start + m[0].length;
+      if (start > 0 && isWordChar(t.charAt(start - 1))) continue;
+      if (end < t.length && isWordChar(t.charAt(end))) continue;
+      out.push('ip' + m[1] + (m[2] || ''));
     }
 
     reWord.lastIndex = 0;

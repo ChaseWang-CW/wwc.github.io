@@ -10,8 +10,8 @@
   var B = 0.6;
   var MAX_POSTINGS = 20000;
   var MAX_DF_RATIO = 0.55;
-  var MAX_PHRASE_LIMIT = 10;
-  var PHRASE_SCAN_CAP = 600;
+  var ALL_MODE_RATIO = 0.30;
+  var ALL_MODE_MAX = 150;
 
   var KW_STOP = new Set(('规定 要求 多少 如何 什么 是否 可以 应当 不得 必须 进行 采用 使用 以及 或者 ' +
     '其中 对于 关于 一般 通常 主要 有关 相关 以上 以下 不应 不宜 最小 最大 时候 问题 情况 怎么 哪些 哪个').split(/\s+/));
@@ -25,9 +25,9 @@
     ordered: [],         // row objects, seq order
     vocab: {},
     postings: {},
+    phrases: {},
     n: 0,
-    avgdl: 1,
-    _lowerSpaced: null
+    avgdl: 1
   };
 
   function rowOf(c) {
@@ -44,10 +44,11 @@
     state.avgdl = (data.manifest && data.manifest.avgdl) || 1;
     state.vocab = (data.index && data.index.v) || {};
     state.postings = (data.index && data.index.p) || {};
+    state.phrases = (data.index && data.index.h) || {};
+    state.indexReady = !!(data.index && data.index.v);
     state.chunks = data.chunks || [];
     state.byId = new Map();
     state.docById = new Map();
-    state._lowerSpaced = null;
     var ordered = [];
     for (var i = 0; i < state.chunks.length; i++) {
       var r = rowOf(state.chunks[i]);
@@ -59,14 +60,19 @@
     state.docs.forEach(function (d) { state.docById.set(d.id, d); });
   }
 
-  function lowerSpaced() {
-    if (!state._lowerSpaced) {
-      state._lowerSpaced = state.ordered.map(function (r) {
-        return (r.text || '').replace(/\n/g, ' ').toLowerCase();
-      });
-    }
-    return state._lowerSpaced;
+  /** 索引（3.7 MB）可以晚于界面加载：界面先用 chunks，索引到了再置入 */
+  function setIndex(index) {
+    state.vocab = (index && index.v) || {};
+    state.postings = (index && index.p) || {};
+    state.phrases = (index && index.h) || {};
+    state.indexReady = !!(index && index.v);
+    return state.indexReady;
   }
+
+  function isIndexReady() {
+    return !!state.indexReady;
+  }
+
 
   function docTitle(docId) {
     var d = state.docById.get(docId);
@@ -87,41 +93,48 @@
     return 1.0 / (1.0 + 7.0 * (ratio - 0.16));
   }
 
-  function applyPhraseBonus(scores, phrases, dfmap, n) {
+  function applyPhraseBonus(scores, phrases, n) {
+    // 与桌面版 _apply_phrase_bonus_indexed 一致：查预建的短语索引，不再扫全文
     var base = 0;
     scores.forEach(function (v) { if (v > base) base = v; });
-    if (base <= 0) return;
+    if (base <= 0 || !phrases.length) return;
 
-    var used = 0;
-    var lower = null;
+    var cand = [];
+    var seen = new Set();
     for (var i = 0; i < phrases.length; i++) {
-      var ph = String(phrases[i] || '').trim();
-      if (ph.length < 4) continue;
-      var toks = SpecText.tokenize(ph);
-      var real = false;
-      for (var a = 0; a < toks.length; a++) {
-        if ((dfmap.get(toks[a]) || 0) > 0) { real = true; break; }
-      }
-      if (!real) continue;
-
-      if (!lower) lower = lowerSpaced();
-      var lowPh = ph.toLowerCase();
-      var rows = [];
-      for (var k = 0; k < lower.length && rows.length < PHRASE_SCAN_CAP; k++) {
-        if (lower[k].indexOf(lowPh) >= 0) rows.push(state.ordered[k].id);
-      }
-      if (!rows.length) continue;
-
-      used++;
-      var df = Math.max(1, rows.length);
-      var idf = Math.log(1.0 + Math.max(1, n) / df);
-      var w = Math.min(3.0, 0.34 * idf);
-      for (var r = 0; r < rows.length; r++) {
-        var cid = rows[r];
-        scores.set(cid, (scores.get(cid) || 0) + base * w);
-      }
-      if (used >= MAX_PHRASE_LIMIT) break;
+      var ph = String(phrases[i] || '').trim().toLowerCase();
+      if (ph.length < 4 || seen.has(ph)) continue;
+      seen.add(ph);
+      cand.push(ph);
     }
+    if (!cand.length) return;
+
+    var df = new Map();
+    var perChunk = new Map();
+    for (var j = 0; j < cand.length; j++) {
+      var ids = state.phrases[cand[j]];
+      if (!ids || !ids.length) continue;
+      df.set(cand[j], ids.length);
+      for (var k = 0; k < ids.length; k++) {
+        var cid = ids[k];
+        var arr = perChunk.get(cid);
+        if (!arr) { arr = []; perChunk.set(cid, arr); }
+        arr.push(cand[j]);
+      }
+    }
+    if (!perChunk.size) return;
+
+    var weight = new Map();
+    df.forEach(function (cnt, ph2) {
+      var idf = Math.log(1.0 + Math.max(1, n) / Math.max(1, cnt));
+      weight.set(ph2, Math.min(3.0, 0.34 * idf));
+    });
+
+    perChunk.forEach(function (phs, chunkId) {
+      var add = 0;
+      for (var a = 0; a < phs.length; a++) add += weight.get(phs[a]) || 0;
+      if (add > 0) scores.set(chunkId, (scores.get(chunkId) || 0) + base * add);
+    });
   }
 
   /** BM25 检索 + 短语命中加成，返回 [[score, row], ...]（已排序）。 */
@@ -190,14 +203,14 @@
       scores.set(cid, sc * (0.15 + 0.85 * cov * cov));
     });
 
-    if (phrases.length) applyPhraseBonus(scores, phrases, dfmap, n);
+    if (phrases.length) applyPhraseBonus(scores, phrases, n);
     if (!scores.size) return [];
 
     var ranked = [];
     scores.forEach(function (v, k) { ranked.push([k, v]); });
     ranked.sort(function (a, b) { return b[1] - a[1]; });
 
-    var cand = ranked.slice(0, Math.max(topk * 6, 40));
+    var cand = ranked.slice(0, topk <= 0 ? 600 : Math.max(topk * 6, 40));
     var phLow = [];
     for (var q = 0; q < phrases.length; q++) {
       if (phrases[q].length >= 3) phLow.push(phrases[q].toLowerCase());
@@ -340,7 +353,29 @@
     };
   }
 
+  /**
+   * 挑选结果（与桌面版 service._dedupe 一致）：
+   *   topk>0  每本规范的上限随 topk 放大，第一轮被卡住时再补一轮
+   *   topk<=0 「全部」模式：按相对分数阈值返回，最多 ALL_MODE_MAX 条
+   */
   function dedupe(hits, topk, keywords, zhText, lang) {
+    var docCount = new Set();
+    for (var d = 0; d < hits.length; d++) docCount.add(hits[d][1].docId);
+
+    var perDocCap;
+    var limit;
+    if (topk <= 0) {
+      var real = [];
+      for (var r = 0; r < hits.length; r++) if (hits[r][0] < 1e5) real.push(hits[r][0]);
+      var floor = real.length ? Math.max.apply(null, real) * ALL_MODE_RATIO : 0;
+      hits = hits.filter(function (h) { return h[0] >= floor || h[0] >= 1e5; });
+      perDocCap = 40;
+      limit = ALL_MODE_MAX;
+    } else {
+      perDocCap = Math.max(2, Math.round(topk / Math.max(1, docCount.size) * 1.6));
+      limit = topk;
+    }
+
     var picked = [];
     var perDoc = {};
     for (var i = 0; i < hits.length; i++) {
@@ -348,7 +383,7 @@
       var row = hits[i][1];
       var docId = row.docId;
       var seq = row.seq || 0;
-      if ((perDoc[docId] || 0) >= 2) continue;
+      if ((perDoc[docId] || 0) >= perDocCap) continue;
       var adjacent = false;
       for (var j = 0; j < picked.length; j++) {
         if (picked[j].doc_id === docId && Math.abs(picked[j].seq - seq) <= 1) {
@@ -359,7 +394,24 @@
       if (adjacent) continue;
       perDoc[docId] = (perDoc[docId] || 0) + 1;
       picked.push(toItem(row, sc, picked.length + 1, keywords, zhText, lang));
-      if (picked.length >= topk) break;
+      if (picked.length >= limit) break;
+    }
+
+    // 第二轮：每篇上限导致条数不够时，放开上限补齐
+    if (picked.length < limit) {
+      var have = new Set();
+      for (var h = 0; h < picked.length; h++) have.add(picked[h].chunk_id);
+      for (var k = 0; k < hits.length && picked.length < limit; k++) {
+        var row2 = hits[k][1];
+        if (have.has(row2.id)) continue;
+        var near = false;
+        for (var m = 0; m < picked.length; m++) {
+          if (picked[m].doc_id === row2.docId &&
+              Math.abs(picked[m].seq - (row2.seq || 0)) <= 1) { near = true; break; }
+        }
+        if (near) continue;
+        picked.push(toItem(row2, hits[k][0], picked.length + 1, keywords, zhText, lang));
+      }
     }
     return picked;
   }
@@ -519,6 +571,8 @@
 
   root.SpecEngine = {
     init: init,
+    setIndex: setIndex,
+    isIndexReady: isIndexReady,
     search: search,
     buildQuery: buildQuery,
     kbSearch: kbSearch,

@@ -49,6 +49,7 @@
                enterkeyhint="search" placeholder="输入问题或条文号，如：断路器额定短路开断电流">
         <button id="goBtn" class="go-btn">检索</button>
       </div>
+      <div class="index-badge" id="indexBadge" hidden></div>
     </div>
 
     <div class="quick" id="quick"></div>
@@ -134,6 +135,10 @@
         全离线运行 · 不联网 · 不需要账号与密钥。涉及数值、公差与试验条件时，请以规范原文为准。
       </p>
       <p class="small muted" id="verLine"></p>
+      <p class="small" id="updateLine">
+        <button class="link-btn" id="updateBtn">检查更新</button>
+        <span id="updateMsg" class="muted"></span>
+      </p>
     </div>
   </section>
 </main>
