@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
+<meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="规范检索">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<title>C-GIS 规范检索</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-96.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<div id="splash">
+  <img src="icons/icon-192.png" alt="" class="splash-logo">
+  <div class="splash-title">C-GIS 规范检索</div>
+  <div class="splash-sub">柜式气体绝缘开关设备 · 离线规范查询</div>
+  <div class="splash-bar"><i id="splashBar"></i></div>
+  <div class="splash-hint" id="splashHint">正在加载知识库…</div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <img src="icons/icon-96.png" alt="" class="brand-logo">
+    <div class="brand-text">
+      <b>C-GIS 规范检索</b>
+      <span id="brandSub">离线 · 4 本 IEC 标准</span>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="langBtn" class="icon-btn" title="语言 / Language">中</button>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ==================== 检索 ==================== -->
+  <section id="view-search" class="view active">
+    <div class="search-dock">
+      <div class="searchbox">
+        <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+        <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+               enterkeyhint="search" placeholder="输入问题或条文号，如：断路器额定短路开断电流">
+        <button id="goBtn" class="go-btn">检索</button>
+      </div>
+    </div>
+
+    <div class="quick" id="quick"></div>
+
+    <div class="filter-row" id="docFilter"></div>
+
+    <div class="result-head" id="resultHead" hidden>
+      <span id="resultMeta"></span>
+      <span id="resultLang" class="muted"></span>
+    </div>
+
+    <div id="results" class="results"></div>
+
+    <div id="empty" class="empty">
+      <div class="empty-ico">⌕</div>
+      <p id="emptyText">输入提问即可检索：中文 / English / 한국어 都可以。</p>
+      <p class="muted small">知识库已内置 4 本 IEC 62271 系列标准，中韩译文随条款一起显示。</p>
+    </div>
+  </section>
+
+  <!-- ==================== 规范 ==================== -->
+  <section id="view-docs" class="view">
+    <h2 class="view-title">规范库</h2>
+    <div id="docList" class="doc-list"></div>
+    <div id="tocWrap" class="toc-wrap" hidden>
+      <button class="back-link" id="tocBack">‹ 返回规范列表</button>
+      <h3 id="tocTitle" class="toc-title"></h3>
+      <div id="tocList" class="toc-list"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 我的 ==================== -->
+  <section id="view-me" class="view">
+    <h2 class="view-title">我的</h2>
+
+    <div class="panel" data-panel="history">
+      <div class="panel-title">最近检索</div>
+      <div id="historyList" class="history"></div>
+    </div>
+
+    <div class="panel" data-panel="lang">
+      <div class="panel-title">界面语言</div>
+      <div class="seg" id="langSeg">
+        <button data-lang="zh">中文</button>
+        <button data-lang="en">English</button>
+        <button data-lang="ko">한국어</button>
+      </div>
+      <p class="muted small">只影响栏目名、页码、章节说法；规范原文与译文保持原样。</p>
+    </div>
+
+    <div class="panel" data-panel="stats">
+      <div class="panel-title">知识库</div>
+      <div id="stats" class="stats"></div>
+    </div>
+
+    <div class="panel" id="pdfPanel" data-panel="pdf" hidden>
+      <div class="panel-title">原文 PDF（可选）</div>
+      <p class="small muted" id="pdfHint">
+        关联手机里的规范 PDF 后，条款页可以直接翻到原文那一页。
+        PDF 体积大，不随安装包分发，需要你把桌面版 standard library 里的 PDF 放到手机上一次。
+      </p>
+      <div id="pdfList" class="pdf-list"></div>
+    </div>
+
+    <div class="panel" id="iosPanel" data-panel="ios" hidden>
+      <div class="panel-title">装到 iPhone / iPad 桌面</div>
+      <ol class="tips" id="iosSteps"></ol>
+      <p class="small muted" id="iosNote"></p>
+    </div>
+
+    <div class="panel" id="installPanel" data-panel="install">
+      <div class="panel-title">装到手机桌面</div>
+      <p class="small" id="installTip"></p>
+    </div>
+
+    <div class="panel" data-panel="about">
+      <div class="panel-title">关于</div>
+      <p class="small">
+        本应用是「C-GIS规范检索助手」桌面版（v1.5.0）的手机版（Android / iPhone 通用），检索算法、术语表与译文
+        与桌面版完全一致：中/英/韩三语术语扩展 + BM25 + 覆盖率加权 + 条文号精确定位。
+      </p>
+      <p class="small muted">
+        全离线运行 · 不联网 · 不需要账号与密钥。涉及数值、公差与试验条件时，请以规范原文为准。
+      </p>
+      <p class="small muted" id="verLine"></p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar" id="tabbar">
+  <button data-view="search" class="active">
+    <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+    <span>检索</span>
+  </button>
+  <button data-view="docs">
+    <svg viewBox="0 0 24 24"><path d="M4 4h9l3 3v13H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9h6M7 12h6M7 15h4" stroke="currentColor" stroke-width="1.4"/></svg>
+    <span>规范</span>
+  </button>
+  <button data-view="me">
+    <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4 0-7 2-7 5v1h14v-1c0-3-3-5-7-5z"/></svg>
+    <span>我的</span>
+  </button>
+</nav>
+
+<!-- ==================== 阅读器 ==================== -->
+<div id="reader" class="reader" hidden>
+  <header class="reader-top">
+    <button id="readerBack" class="icon-btn" aria-label="返回">‹</button>
+    <div class="reader-head">
+      <b id="readerDoc"></b>
+      <span id="readerLoc"></span>
+    </div>
+    <button id="readerPage" class="icon-btn" aria-label="原文页" hidden>
+      <svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M6 2h7l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 12h6M9 15h6M9 18h4" stroke="currentColor" stroke-width="1.4"/></svg>
+    </button>
+    <button id="readerCopy" class="icon-btn" aria-label="复制">⧉</button>
+  </header>
+  <div class="reader-body" id="readerBody"></div>
+  <footer class="reader-foot">
+    <button id="prevBtn">‹ 上一条</button>
+    <span id="readerPos" class="muted small"></span>
+    <button id="nextBtn">下一条 ›</button>
+  </footer>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<!-- ==================== 原文页阅读器 ==================== -->
+<div id="pdfViewer" class="pdf-viewer" hidden>
+  <header class="reader-top">
+    <button id="pdfBack" class="icon-btn" aria-label="返回">‹</button>
+    <div class="reader-head">
+      <b id="pdfDoc"></b>
+      <span id="pdfPos"></span>
+    </div>
+    <button id="pdfZoom" class="icon-btn" aria-label="缩放">⤢</button>
+  </header>
+  <div class="pdf-body" id="pdfBody"><img id="pdfImg" alt="原文页面"></div>
+  <footer class="reader-foot">
+    <button id="pdfPrev">‹ 上一页</button>
+    <span id="pdfPageNum" class="muted small"></span>
+    <button id="pdfNext">下一页 ›</button>
+  </footer>
+</div>
+
+<script src="js/textutil.js"></script>
+<script src="js/glossary.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

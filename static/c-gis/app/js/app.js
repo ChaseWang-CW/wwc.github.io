@@ -1,0 +1,1038 @@
+/* app.js — 界面逻辑（无框架，纯 DOM）
+ *
+ * 数据流：data/*.json -> SpecEngine（BM25 内核）-> 结果卡片 / 阅读器
+ * 与桌面版一致的功能：跨语言检索、条文号直达、原文+译文+术语、出处复制。
+ */
+(function () {
+  'use strict';
+
+  var UI = {
+    zh: {
+      search: '检索', searchPh: '输入问题或条文号，如：断路器额定短路开断电流',
+      result: '检索结果', empty: '输入提问即可检索：中文 / English / 한국어 都可以。',
+      noResult: '没有找到相关内容，换个说法或直接给条文号（如 7.2.10）。',
+      items: ' 条出处', keywords: '关键词：', open: '阅读全文', copyLoc: '复制出处',
+      copyText: '复制原文', copied: '已复制', docs: '规范库', tocBack: '‹ 返回规范列表',
+      pages: '页', clauses: '条条款', history: '最近检索', noHistory: '还没有检索记录',
+      lang: '界面语言', stats: '知识库', install: '装到手机桌面',
+      installTip: 'Android：浏览器菜单 →「添加到主屏幕」；或直接安装 APK 版，离线可用。',
+      about: '关于', loading: '正在加载知识库…', loadFail: '知识库加载失败，请重新打开应用。',
+      allDocs: '全部规范', prev: '‹ 上一条', next: '下一条 ›', other: '其他',
+      trans: '译文', terms: '术语',
+      page: '原文页', pdfTitle: '原文 PDF（可选）',
+      pdfLink: '关联 PDF', pdfChange: '更换', pdfClear: '解除',
+      pdfLinked: '已关联', pdfCancel: '已取消', noPdf: '这本规范还没有关联 PDF',
+      pdfHint: '关联手机里的规范 PDF 后，条款页可以直接翻到原文那一页。PDF 体积大，不随安装包分发，需要你把桌面版 standard library 里的 PDF 放到手机上一次。',
+      pdfMismatch: '页数与规范不一致', pdfOnlyApp: '（原文翻页需在 Android app 内使用）',
+      pdfPrev: '‹ 上一页', pdfNext: '下一页 ›',
+      iosTitle: '装到 iPhone / iPad 桌面',
+      iosSteps: [
+        '用 Safari 打开本页（微信/QQ 里点右上角「在浏览器打开」）。',
+        '点屏幕底部中间的「分享」按钮（方框 + 向上箭头）。',
+        '在列表里选「添加到主屏幕」，再点右上角「添加」。'
+      ],
+      iosNote: '添加后桌面会多一个「规范检索」图标，打开时没有地址栏，断网也能用（知识库已缓存在本机）。原文 PDF 翻页目前只有 Android 版支持。'
+    },
+    en: {
+      search: 'Search', searchPh: 'Ask a question or type a clause no., e.g. rated short-circuit breaking current',
+      result: 'Results', empty: 'Ask anything in Chinese / English / Korean.',
+      noResult: 'Nothing found. Try other wording or a clause number (e.g. 7.2.10).',
+      items: ' sources', keywords: 'Keywords: ', open: 'Read clause', copyLoc: 'Copy citation',
+      copyText: 'Copy text', copied: 'Copied', docs: 'Standards', tocBack: '‹ Back to list',
+      pages: 'pages', clauses: 'clauses', history: 'Recent searches', noHistory: 'No searches yet',
+      lang: 'Interface language', stats: 'Knowledge base', install: 'Add to home screen',
+      installTip: 'Android: browser menu → "Add to Home screen"; or install the APK for full offline use.',
+      about: 'About', loading: 'Loading knowledge base…', loadFail: 'Failed to load the knowledge base. Reopen the app.',
+      allDocs: 'All standards', prev: '‹ Previous', next: 'Next ›', other: 'Other',
+      trans: 'Translation', terms: 'Terms',
+      page: 'Source page', pdfTitle: 'Source PDF (optional)',
+      pdfLink: 'Link PDF', pdfChange: 'Change', pdfClear: 'Unlink',
+      pdfLinked: 'Linked', pdfCancel: 'Cancelled', noPdf: 'No PDF linked for this standard',
+      pdfHint: 'Link the standard PDF stored on your phone, then any clause can jump straight to its source page. PDFs are too large to bundle, so they are not shipped with the app.',
+      pdfMismatch: 'page count differs', pdfOnlyApp: '(source-page view requires the Android app)',
+      pdfPrev: '‹ Prev page', pdfNext: 'Next page ›',
+      iosTitle: 'Add to iPhone / iPad home screen',
+      iosSteps: [
+        'Open this page in Safari (in WeChat/QQ tap “Open in browser”).',
+        'Tap the Share button at the bottom (square with an arrow).',
+        'Choose “Add to Home Screen”, then tap “Add”.'
+      ],
+      iosNote: 'It installs with its own icon and no browser bars, and keeps working offline — the whole knowledge base is cached on your device. Source-page PDF viewing is Android-only for now.'
+    },
+    ko: {
+      search: '검색', searchPh: '질문 또는 조항 번호를 입력하세요 (예: 7.2.10)',
+      result: '검색 결과', empty: '중국어 / 영어 / 한국어로 질문할 수 있습니다.',
+      noResult: '관련 내용을 찾지 못했습니다. 다른 표현이나 조항 번호(예: 7.2.10)를 사용해 보세요.',
+      items: '개 출처', keywords: '키워드: ', open: '조항 읽기', copyLoc: '출처 복사',
+      copyText: '원문 복사', copied: '복사됨', docs: '규격', tocBack: '‹ 목록으로',
+      pages: '페이지', clauses: '조항', history: '최근 검색', noHistory: '검색 기록 없음',
+      lang: '인터페이스 언어', stats: '지식베이스', install: '홈 화면에 추가',
+      installTip: 'Android: 브라우저 메뉴 → "홈 화면에 추가"; 또는 APK를 설치하면 완전 오프라인으로 사용할 수 있습니다.',
+      about: '정보', loading: '지식베이스를 불러오는 중…', loadFail: '지식베이스를 불러오지 못했습니다. 앱을 다시 실행하세요.',
+      allDocs: '전체 규격', prev: '‹ 이전', next: '다음 ›', other: '기타',
+      trans: '번역', terms: '용어',
+      page: '원문 페이지', pdfTitle: '원문 PDF (선택)',
+      pdfLink: 'PDF 연결', pdfChange: '변경', pdfClear: '해제',
+      pdfLinked: '연결됨', pdfCancel: '취소됨', noPdf: '이 규격에는 PDF가 연결되어 있지 않습니다',
+      pdfHint: '휴대폰에 있는 규격 PDF를 연결하면 조항에서 바로 원문 페이지를 볼 수 있습니다. PDF는 용량이 커서 앱에 포함되지 않습니다.',
+      pdfMismatch: '페이지 수가 다름', pdfOnlyApp: '(원문 보기는 Android 앱에서만 지원)',
+      pdfPrev: '‹ 이전 페이지', pdfNext: '다음 페이지 ›',
+      iosTitle: 'iPhone / iPad 홈 화면에 추가',
+      iosSteps: [
+        'Safari에서 이 페이지를 엽니다 (위챗/QQ에서는 오른쪽 위 “브라우저에서 열기”).',
+        '화면 아래 가운데의 공유 버튼(사각형 + 화살표)을 누릅니다.',
+        '목록에서 “홈 화면에 추가”를 선택한 뒤 “추가”를 누릅니다.'
+      ],
+      iosNote: '설치하면 주소창 없는 전용 아이콘으로 열리고, 지식베이스가 기기에 캐시되어 오프라인에서도 동작합니다. 원문 PDF 보기는 현재 Android 버전만 지원합니다.'
+    }
+  };
+
+  var state = {
+    lang: 'zh',
+    view: 'search',
+    docFilter: 0,
+    lastQuery: '',
+    lastResult: null,
+    history: [],
+    reader: null,
+    pdf: null,
+    pdfLinks: {},
+    ready: false
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var ui = function (k) { return (UI[state.lang] || UI.zh)[k]; };
+
+  /* ------------------------------------------------------------ 原生桥 */
+
+  function nativeApi() { return window.SpecNative || null; }
+
+  /** 是否具备「原文 PDF 翻页」能力（只有 Android 外壳提供） */
+  function pdfSupported() {
+    var n = nativeApi();
+    return !!(n && n.pdfLinks && n.pdfPageUrl && n.pdfPages);
+  }
+
+  function refreshPdfLinks() {
+    if (!pdfSupported()) { state.pdfLinks = {}; return; }
+    try {
+      state.pdfLinks = JSON.parse(nativeApi().pdfLinks() || '{}') || {};
+    } catch (e) {
+      state.pdfLinks = {};
+    }
+  }
+
+  function pdfOf(docId) {
+    return state.pdfLinks[String(docId)] || null;
+  }
+
+  /* ------------------------------------------------------------ iOS / PWA */
+
+  function isIOS() {
+    var ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    // iPadOS 13+ 的 UA 伪装成 Macintosh，靠触点数区分
+    return /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+  }
+
+  function isStandalone() {
+    if (window.navigator.standalone === true) return true;
+    try {
+      return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** iOS 上「添加到主屏幕」的引导（已装进桌面时不再显示） */
+  function renderIosPanel() {
+    var panel = $('iosPanel');
+    if (!panel) return;
+    var show = isIOS() && !isStandalone();
+    panel.hidden = !show;
+    if (!show) return;
+
+    var steps = ui('iosSteps') || [];
+    $('iosSteps').innerHTML = steps.map(function (s) {
+      return '<li>' + esc(s) + '</li>';
+    }).join('');
+    $('iosNote').textContent = ui('iosNote');
+    if ($('installPanel')) $('installPanel').hidden = true;   // Android 的「添加到主屏幕」文案在 iOS 上不适用
+  }
+
+  /* ------------------------------------------------------------ 工具 */
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  /** 命中词标黄（与桌面版一致的视觉提示）。 */
+  function highlight(text, terms) {
+    var body = esc(text);
+    if (!terms || !terms.length) return body;
+    var list = terms.filter(function (t) { return t && t.length >= 2; })
+      .slice(0, 12)
+      .map(function (t) { return t.toLowerCase(); })
+      .sort(function (a, b) { return b.length - a.length; });
+    if (!list.length) return body;
+    try {
+      var re = new RegExp('(' + list.map(escRe).join('|') + ')', 'gi');
+      return body.replace(re, '<mark>$1</mark>');
+    } catch (e) {
+      return body;
+    }
+  }
+
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.hidden = false;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () {
+      el.classList.remove('show');
+      setTimeout(function () { el.hidden = true; }, 220);
+    }, 1300);
+  }
+
+  function copyText(text) {
+    try {
+      if (window.SpecNative && typeof SpecNative.copy === 'function') {
+        SpecNative.copy(String(text));
+        return true;
+      }
+    } catch (e) { /* fallthrough */ }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function () { fallbackCopy(text); });
+      return true;
+    }
+    return fallbackCopy(text);
+  }
+
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function sit(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem(k);
+      localStorage.setItem(k, v);
+    } catch (e) {}
+    return null;
+  }
+
+  function loadJson(name) {
+    return fetch('data/' + name, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error(name + ' ' + r.status);
+      return r.json();
+    });
+  }
+
+  /* ------------------------------------------------------------ 启动 */
+
+  function setProgress(pct, hint) {
+    var bar = $('splashBar');
+    if (bar) bar.style.width = Math.max(5, Math.min(100, pct)) + '%';
+    if (hint) $('splashHint').textContent = hint;
+  }
+
+  function boot() {
+    var savedLang = sit('specai.lang');
+    if (savedLang && UI[savedLang]) state.lang = savedLang;
+    var savedHist = sit('specai.history');
+    if (savedHist) {
+      try { state.history = JSON.parse(savedHist) || []; } catch (e) { state.history = []; }
+    }
+
+    setProgress(8, ui('loading'));
+    loadJson('manifest.json').then(function (manifest) {
+      setProgress(22, ui('loading'));
+      return Promise.all([loadJson('glossary.json'), loadJson('i18n.json')]).then(function (r) {
+        SpecGlossary.init(r[0]);
+        SpecI18n.init(r[1]);
+        setProgress(38, ui('loading'));
+        return Promise.all([loadJson('chunks.json'), loadJson('index.json')]).then(function (d) {
+          setProgress(80, ui('loading'));
+          SpecEngine.init({ manifest: manifest, chunks: d[0], index: d[1] });
+          return manifest;
+        });
+      });
+    }).then(function (manifest) {
+      setProgress(100, '');
+      state.ready = true;
+      initChrome(manifest);
+      setTimeout(function () { $('splash').classList.add('hide'); }, 120);
+      setTimeout(function () { $('splash').hidden = true; }, 500);
+      registerSW();
+      if (window.SpecNative && SpecNative.ready) {
+        try { SpecNative.ready(); } catch (e) {}
+      }
+    }).catch(function (err) {
+      console.error(err);
+      setProgress(5, ui('loadFail'));
+    });
+  }
+
+  function initChrome(manifest) {
+    $('langBtn').textContent = state.lang === 'zh' ? '中' : (state.lang === 'en' ? 'EN' : '한');
+    syncTopHeight();
+    refreshPdfLinks();
+    renderShell();
+    $('q').placeholder = ui('searchPh');
+    $('goBtn').textContent = ui('search');
+    $('readerBack').textContent = '‹';
+    $('prevBtn').textContent = ui('prev');
+    $('nextBtn').textContent = ui('next');
+
+    renderQuick();
+    renderFilters();
+    renderDocs();
+    renderMe();
+    renderPdfPanel();
+    renderIosPanel();
+    bindEvents();
+    renderHistory();
+    $('verLine').textContent = 'v' + (manifest.version || '1.5.0') + ' · build ' + (manifest.built || '');
+    applyLangToStatic();
+    applyDeepLink();
+    if (new URLSearchParams(location.search).get('diag')) selfDiag();
+  }
+
+  function selfDiag() {
+    var de = document.documentElement;
+    var wide = [];
+    var all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      var r = el.getBoundingClientRect();
+      if (r.width && r.right > de.clientWidth + 1) {
+        wide.push((el.id || el.className || el.tagName) + '@' + Math.round(r.right) + 'w' + Math.round(r.width));
+        if (wide.length > 12) break;
+      }
+    }
+    document.title = JSON.stringify({
+      cw: de.clientWidth, sw: de.scrollWidth, iw: window.innerWidth,
+      dpr: window.devicePixelRatio, wide: wide
+    });
+  }
+
+  /** 支持 ?q=问题 / ?doc=规范ID / ?chunk=条款ID / ?view=docs|me（便于分享与截图验证） */
+  function applyDeepLink() {
+    var params = new URLSearchParams(location.search || '');
+    var q = params.get('q');
+    var doc = parseInt(params.get('doc') || '0', 10);
+    var chunk = parseInt(params.get('chunk') || '0', 10);
+    var view = params.get('view');
+    var pdfDoc = parseInt(params.get('pdf') || '0', 10);
+    if (pdfDoc) {
+      openPdfViewer(pdfDoc, parseInt(params.get('page') || '1', 10));
+      return;
+    }
+    if (doc) { switchView('docs'); openToc(doc); return; }
+    if (chunk) { openReader(chunk); return; }
+    if (view === 'docs' || view === 'me' || view === 'search') { switchView(view); return; }
+    if (q) { $('q').value = q; doSearch(q); }
+  }
+
+  /** 吸顶搜索框要贴着真实顶栏高度，避免 1~3px 缝隙里露出滚动内容 */
+  function syncTopHeight() {
+    var tb = document.querySelector('.topbar');
+    if (tb) document.documentElement.style.setProperty('--topH', tb.offsetHeight + 'px');
+  }
+
+  /** 顶栏副标题、底部导航文案随语言切换 */
+  function renderShell() {
+    var st = SpecEngine.stats();
+    var docsN = SpecEngine.listDocs().length;
+    var sub;
+    if (state.lang === 'en') sub = 'Offline · ' + docsN + ' standards · ' + st.chunks + ' clauses';
+    else if (state.lang === 'ko') sub = '오프라인 · 규격 ' + docsN + ' · 조항 ' + st.chunks;
+    else sub = '离线 · ' + docsN + ' 本 IEC 标准 · ' + st.chunks + ' 条条款';
+    $('brandSub').textContent = sub;
+
+    var tabs = {
+      zh: ['检索', '规范', '我的'],
+      en: ['Search', 'Standards', 'Me'],
+      ko: ['검색', '규격', '내 정보']
+    }[state.lang] || ['检索', '规范', '我的'];
+    var labels = document.querySelectorAll('#tabbar button span');
+    for (var i = 0; i < labels.length && i < tabs.length; i++) labels[i].textContent = tabs[i];
+  }
+
+  function applyLangToStatic() {    $('emptyText').textContent = ui('empty');
+    var segs = document.querySelectorAll('#langSeg button');
+    for (var i = 0; i < segs.length; i++) {
+      segs[i].classList.toggle('on', segs[i].getAttribute('data-lang') === state.lang);
+    }
+    var titles = document.querySelectorAll('.view-title');
+    if (titles[0]) titles[0].textContent = ui('docs');
+    if (titles[1]) titles[1].textContent = state.lang === 'zh' ? '我的' : (state.lang === 'en' ? 'Me' : '내 정보');
+    var panelKeys = { history: 'history', lang: 'lang', stats: 'stats', pdf: 'pdfTitle', ios: 'iosTitle', install: 'install', about: 'about' };
+    Object.keys(panelKeys).forEach(function (key) {
+      var box = document.querySelector('[data-panel="' + key + '"] .panel-title');
+      if (box) box.textContent = ui(panelKeys[key]);
+    });
+    var tip = $('installTip');
+    if (tip) {
+      tip.textContent = pdfSupported() ? ui('installTip') : (ui('installTip') + ' ' + ui('pdfOnlyApp'));
+    }
+    var tocBack = $('tocBack');
+    if (tocBack) tocBack.textContent = ui('tocBack');
+  }
+
+  function renderQuick() {
+    var samples = state.lang === 'en'
+      ? ['rated short-circuit breaking current', 'degree of protection', 'temperature rise test', '7.2.10']
+      : (state.lang === 'ko'
+        ? ['차단기의 정격전류', '온도상승 시험', '부분방전', '7.2.10']
+        : ['断路器的额定短路开断电流是多少？', '防护等级 IP 代码', '温升试验的限值', '接地开关', '7.2.10']);
+    $('quick').innerHTML = samples.map(function (s) {
+      return '<button data-q="' + esc(s) + '">' + esc(s) + '</button>';
+    }).join('');
+  }
+
+  function renderFilters() {
+    var docs = SpecEngine.listDocs();
+    var html = '<button data-doc="0" class="' + (state.docFilter === 0 ? 'on' : '') + '">' +
+      esc(ui('allDocs')) + '</button>';
+    docs.forEach(function (d) {
+      html += '<button data-doc="' + d.id + '" class="' + (state.docFilter === d.id ? 'on' : '') + '">' +
+        esc(shortTitle(d.title)) + '</button>';
+    });
+    $('docFilter').innerHTML = html;
+  }
+
+  function shortTitle(t) {
+    var m = String(t || '').match(/IEC\s*[\d\-]+/);
+    return m ? m[0] : t;
+  }
+
+  /* ------------------------------------------------------------ 事件 */
+
+  function bindEvents() {
+    $('goBtn').addEventListener('click', function () { doSearch($('q').value); });
+    $('q').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); doSearch($('q').value); $('q').blur(); }
+    });
+
+    $('quick').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-q]');
+      if (!b) return;
+      $('q').value = b.getAttribute('data-q');
+      doSearch($('q').value);
+    });
+
+    $('docFilter').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-doc]');
+      if (!b) return;
+      state.docFilter = parseInt(b.getAttribute('data-doc'), 10) || 0;
+      renderFilters();
+      if (state.lastQuery) doSearch(state.lastQuery);
+    });
+
+    $('results').addEventListener('click', function (e) {
+      var card = e.target.closest('.card');
+      if (!card) return;
+      var act = e.target.closest('[data-act]');
+      if (act) {
+        var what = act.getAttribute('data-act');
+        var chunkId = parseInt(card.getAttribute('data-chunk'), 10);
+        if (what === 'open') { openReader(chunkId); return; }
+        if (what === 'page') {
+          var it = findItem(chunkId);
+          if (it) openPdfViewer(it.doc_id, it.page_start || 1);
+          return;
+        }
+        if (what === 'copy') {
+          var item = findItem(chunkId);
+          if (item) {
+            var txt = '《' + item.title + '》 ' + item.loc;
+            if (item.page) txt += ' ';
+            copyText(txt);
+            toast(ui('copied'));
+          }
+          return;
+        }
+        if (what === 'expand') {
+          card.classList.toggle('expanded');
+          act.textContent = act.textContent === '收起' ? '展开' : '收起';
+          return;
+        }
+      }
+      // 点卡片正文区域：展开/收起
+      if (!e.target.closest('button')) card.classList.toggle('expanded');
+    });
+
+    $('tabbar').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-view]');
+      if (!b) return;
+      switchView(b.getAttribute('data-view'));
+    });
+
+    $('langBtn').addEventListener('click', function () {
+      var order = ['zh', 'en', 'ko'];
+      state.lang = order[(order.indexOf(state.lang) + 1) % order.length];
+      setLang(state.lang);
+    });
+
+    $('langSeg').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-lang]');
+      if (!b) return;
+      setLang(b.getAttribute('data-lang'));
+    });
+
+    $('historyList').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-h]');
+      if (!b) return;
+      $('q').value = b.getAttribute('data-h');
+      switchView('search');
+      doSearch(b.getAttribute('data-h'));
+    });
+
+    $('docList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-docid]');
+      if (!b) return;
+      openToc(parseInt(b.getAttribute('data-docid'), 10));
+    });
+    $('tocBack').addEventListener('click', closeToc);
+    $('tocList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-chunk]');
+      if (!b) return;
+      openReader(parseInt(b.getAttribute('data-chunk'), 10));
+    });
+
+    $('readerBack').addEventListener('click', closeReader);
+    $('readerCopy').addEventListener('click', function () {
+      if (!state.reader) return;
+      var r = SpecEngine.getChunk(state.reader.chunkId);
+      if (!r) return;
+      var item = SpecEngine.itemFor(r, state.lang, []);
+      var txt = '《' + item.title + '》\n' + item.loc + '\n\n' + item.full_text;
+      if (item.translation) txt += '\n\n[' + ui('trans') + ']\n' + item.translation;
+      copyText(txt);
+      toast(ui('copied'));
+    });
+    $('prevBtn').addEventListener('click', function () { stepReader(-1); });
+    $('nextBtn').addEventListener('click', function () { stepReader(1); });
+
+    // ---- 原文页
+    $('readerPage').addEventListener('click', function () {
+      if (!state.reader) return;
+      var row = SpecEngine.getChunk(state.reader.chunkId);
+      if (row) openPdfViewer(row.docId, row.ps || 1);
+    });
+    $('pdfBack').addEventListener('click', closePdfViewer);
+    $('pdfPrev').addEventListener('click', function () { stepPdf(-1); });
+    $('pdfNext').addEventListener('click', function () { stepPdf(1); });
+    $('pdfZoom').addEventListener('click', function () {
+      var body = $('pdfBody');
+      body.classList.toggle('zoomed');
+      $('pdfZoom').classList.toggle('on', body.classList.contains('zoomed'));
+    });
+    $('pdfBody').addEventListener('dblclick', function () {
+      $('pdfBody').classList.toggle('zoomed');
+    });
+
+    // ---- 「我的」里的 PDF 关联
+    $('pdfList').addEventListener('click', function (e) {
+      var pick = e.target.closest('[data-pdf-pick]');
+      var clear = e.target.closest('[data-pdf-clear]');
+      if (pick) {
+        var key = pick.getAttribute('data-pdf-pick');
+        if (!pdfSupported()) { toast(ui('pdfOnlyApp')); return; }
+        try { nativeApi().pickPdf(key); } catch (err) { toast(String(err)); }
+        return;
+      }
+      if (clear) {
+        var k2 = clear.getAttribute('data-pdf-clear');
+        try { nativeApi().unlinkPdf(k2); } catch (err) { /* ignore */ }
+        delete state.pdfLinks[k2];
+        renderPdfPanel();
+        rerenderCards();
+        return;
+      }
+    });
+
+    // 物理返回键：交给 JS 决定是「关闭原文页 / 关闭阅读器 / 切回检索」还是退出应用
+    window.__back = function () {
+      if (state.pdf) { closePdfViewer(); return true; }
+      if (state.reader) { closeReader(); return true; }
+      if (state.view !== 'search') { switchView('search'); return true; }
+      return false;
+    };
+
+    window.addEventListener('resize', syncTopHeight);
+    window.addEventListener('orientationchange', function () {
+      setTimeout(syncTopHeight, 120);
+    });
+  }
+
+  function setLang(lang) {
+    state.lang = lang;
+    sit('specai.lang', lang);
+    $('langBtn').textContent = lang === 'zh' ? '中' : (lang === 'en' ? 'EN' : '한');
+    $('q').placeholder = ui('searchPh');
+    $('goBtn').textContent = ui('search');
+    $('prevBtn').textContent = ui('prev');
+    $('nextBtn').textContent = ui('next');
+    renderQuick();
+    renderFilters();
+    renderDocs();
+    renderHistory();
+    applyLangToStatic();
+    renderShell();
+    renderPdfPanel();
+    renderIosPanel();
+    if (state.pdf) renderPdf();
+    renderMe();
+    if (state.lastQuery) doSearch(state.lastQuery);
+    if (state.reader) renderReader();
+    if (state.tocDocId) openToc(state.tocDocId, true);
+  }
+
+  function switchView(view) {
+    state.view = view;
+    ['search', 'docs', 'me'].forEach(function (v) {
+      $('view-' + v).classList.toggle('active', v === view);
+    });
+    var btns = document.querySelectorAll('#tabbar button');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('active', btns[i].getAttribute('data-view') === view);
+    }
+    window.scrollTo(0, 0);
+  }
+
+  /* ------------------------------------------------------------ 检索 */
+
+  function findItem(chunkId) {
+    if (!state.lastResult) return null;
+    for (var i = 0; i < state.lastResult.items.length; i++) {
+      if (state.lastResult.items[i].chunk_id === chunkId) return state.lastResult.items[i];
+    }
+    var r = SpecEngine.getChunk(chunkId);
+    return r ? SpecEngine.itemFor(r, state.lang, []) : null;
+  }
+
+  function doSearch(question) {
+    var q = String(question || '').trim();
+    if (!q) { $('q').focus(); return; }
+    state.lastQuery = q;
+    $('q').value = q;
+
+    var t0 = performance.now();
+    var res = SpecEngine.search(q, { topk: 8 });
+    var items = res.items;
+
+    if (state.docFilter) {
+      items = items.filter(function (it) { return it.doc_id === state.docFilter; });
+      if (!items.length) {
+        // 限定规范内没有结果时，退回全文检索并只保留该规范
+        var all = SpecEngine.search(q, { topk: 30 }).items;
+        items = all.filter(function (it) { return it.doc_id === state.docFilter; }).slice(0, 8);
+      }
+    }
+    res.items = items;
+    state.lastResult = res;
+
+    var head = $('resultHead');
+    var meta = $('resultMeta');
+    var langTag = $('resultLang');
+    if (!items.length) {
+      $('results').innerHTML = '';
+      head.hidden = true;
+      $('empty').hidden = false;
+      $('emptyText').textContent = ui('noResult');
+      pushHistory(q);
+      return;
+    }
+    $('empty').hidden = true;
+    head.hidden = false;
+    var ms = Math.round(performance.now() - t0);
+    meta.textContent = items.length + ui('items') + (res.keywords && res.keywords.length
+      ? ' · ' + ui('keywords') + res.keywords.slice(0, 5).join(' / ') : '');
+    langTag.textContent = SpecI18n.langName(res.lang, state.lang) + ' · ' + ms + ' ms';
+
+    $('results').innerHTML = items.map(renderCard).join('');
+    pushHistory(q);
+    scrollToResults();
+  }
+
+  function renderCard(it) {
+    var idx = it.n || 0;
+    var kws = (it.terms || []).slice(0, 4);
+    var loc = it.loc || '';
+    var trans = it.translation || '';
+    var kwChips = (state.lastResult && state.lastResult.keywords || [])
+      .slice(0, 6)
+      .map(function (k) { return '<span>' + esc(k) + '</span>'; }).join('');
+
+    var termsHtml = '';
+    if (kws.length) {
+      termsHtml = '<div class="sec-label">' + esc(SpecI18n.t(state.lang, 'terms')) + '</div><div class="terms">' +
+        kws.map(function (t) {
+          return '<div class="term-row"><b>' + esc(t[0]) + '</b> ' + esc(t[1]) +
+            (t[2] ? ' · ' + esc(t[2]) : '') + '</div>';
+        }).join('') + '</div>';
+    }
+
+    return '' +
+      '<article class="card" data-chunk="' + it.chunk_id + '">' +
+      '<div class="card-top">' +
+      '<span class="badge">' + idx + '</span>' +
+      '<div class="card-title">《' + esc(it.title) + '》</div>' +
+      (it.page ? '<span class="card-page">' + esc(it.page) + '</span>' : '') +
+      '</div>' +
+      '<div class="loc">' + esc(loc) + '</div>' +
+      (kwChips ? '<div class="kws">' + kwChips + '</div>' : '') +
+      '<div class="sec-label">' + esc(SpecI18n.t(state.lang, 'original')) + '</div>' +
+      '<div class="orig">' + highlight(it.excerpt || it.full_text || '', state.lastResult && state.lastResult.keywords) + '</div>' +
+      (trans ? '<div class="sec-label">' + esc(SpecI18n.t(state.lang, 'translation')) + '</div>' +
+        '<div class="tr">' + highlight(trans, state.lastResult && state.lastResult.keywords) + '</div>' : '') +
+      termsHtml +
+      '<div class="card-actions">' +
+      '<button class="primary" data-act="open">' + esc(ui('open')) + '</button>' +
+      (pdfOf(it.doc_id) ? '<button data-act="page">' + esc(ui('page')) + '</button>' : '') +
+      '<button data-act="copy">' + esc(ui('copyLoc')) + '</button>' +
+      '</div>' +
+      '</article>';
+  }
+
+  /** 让第一条结果露在「搜索框」下方；结果头已可见时不动，避免无谓跳动 */
+  function scrollToResults() {
+    requestAnimationFrame(function () {
+      var head = $('resultHead');
+      if (!head) return;
+      var box = document.querySelector('.searchbox');
+      var offset = (box ? box.getBoundingClientRect().bottom : 110) + 6;
+      var top = head.getBoundingClientRect().top;
+      if (top >= offset - 4 && top <= offset + 240) return;   // 已经在视线内
+      var y = top + window.scrollY - offset;
+      window.scrollTo(0, Math.max(0, y));
+    });
+  }
+
+  function pushHistory(q) {
+    state.history = [q].concat(state.history.filter(function (x) { return x !== q; })).slice(0, 12);
+    sit('specai.history', JSON.stringify(state.history));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    var el = $('historyList');
+    if (!el) return;
+    if (!state.history.length) {
+      el.innerHTML = '<p class="muted small">' + esc(ui('noHistory')) + '</p>';
+      return;
+    }
+    el.innerHTML = state.history.map(function (h) {
+      return '<button data-h="' + esc(h) + '">' + esc(h) + '</button>';
+    }).join('');
+  }
+
+  /* ------------------------------------------------------------ 规范库 */
+
+  function renderDocs() {
+    var docs = SpecEngine.listDocs();
+    $('docList').innerHTML = docs.map(function (d) {
+      return '<button class="doc-card" data-docid="' + d.id + '">' +
+        '<b>' + esc(d.title) + '</b>' +
+        '<span class="meta">' + (d.page_count || 0) + ' ' + esc(ui('pages')) + ' · ' +
+        (d.chunk_count || 0) + ' ' + esc(ui('clauses')) + '</span>' +
+        '<span class="go">' + (state.lang === 'zh' ? '查看条文目录 ›' : 'Browse clauses ›') + '</span>' +
+        '</button>';
+    }).join('');
+  }
+
+  function openToc(docId, keep) {
+    state.tocDocId = docId;
+    var doc = SpecEngine.getDoc(docId);
+    if (!doc) return;
+    var entries = SpecEngine.toc(docId);
+    $('tocTitle').textContent = doc.title;
+
+    var html = '';
+    var currentChapter = null;
+    var lastChapter = '\u0000';
+    entries.forEach(function (e) {
+      var ch = (e.chapter || '').trim();
+      if (ch && ch !== lastChapter) {
+        html += '<div class="toc-chapter">' + esc(SpecI18n.chapterLabel(state.lang, ch)) + '</div>';
+        lastChapter = ch;
+      }
+      var label = e.section_no || (state.lang === 'zh' ? '正文' : 'Text');
+      html += '<button class="toc-item" data-chunk="' + e.chunk_id + '">' +
+        '<span class="toc-sec">' + esc(label) + '</span>' +
+        '<span class="toc-text">' + esc(e.heading || '') + '</span>' +
+        (e.ps ? '<span class="toc-page">' + (e.ps === e.pe || !e.pe ? e.ps : e.ps + '-' + e.pe) + '</span>' : '') +
+        '</button>';
+    });
+    $('tocList').innerHTML = html || '<div class="toc-item">—</div>';
+    $('tocWrap').hidden = false;
+    $('docList').hidden = true;
+    if (!keep) window.scrollTo(0, 0);
+  }
+
+  function closeToc() {
+    state.tocDocId = 0;
+    $('tocWrap').hidden = true;
+    $('docList').hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  /* ------------------------------------------------------------ 阅读器 */
+
+  function openReader(chunkId) {
+    var row = SpecEngine.getChunk(chunkId);
+    if (!row) return;
+    var list = SpecEngine.docChunks(row.docId).map(function (r) { return r.id; });
+    state.reader = {
+      chunkId: chunkId,
+      docId: row.docId,
+      list: list,
+      index: list.indexOf(chunkId)
+    };
+    renderReader();
+    var el = $('reader');
+    el.hidden = false;
+    requestAnimationFrame(function () { el.classList.add('show'); });
+  }
+
+  function renderReader() {
+    if (!state.reader) return;
+    var row = SpecEngine.getChunk(state.reader.chunkId);
+    if (!row) return;
+    var item = SpecEngine.itemFor(row, state.lang, []);
+    var kws = state.lastResult && state.lastResult.keywords || [];
+
+    $('readerDoc').textContent = item.title;
+    $('readerLoc').textContent = item.loc;
+    $('readerPos').textContent = (state.reader.index + 1) + ' / ' + state.reader.list.length;
+
+    var html = '';
+    if (item.section_no) html += '<div class="reader-sec">' + esc(item.section_no) + '</div>';
+    if (item.heading) html += '<div class="muted small" style="margin-bottom:6px">' + esc(item.heading) + '</div>';
+    html += '<div class="reader-text">' + highlight(item.full_text, kws) + '</div>';
+    if (item.translation) {
+      html += '<div class="sec-label">' + esc(SpecI18n.t(state.lang, 'translation')) + '</div>' +
+        '<div class="reader-text reader-tr">' + highlight(item.translation, kws) + '</div>';
+    }
+    if (item.terms && item.terms.length) {
+      html += '<div class="sec-label">' + esc(SpecI18n.t(state.lang, 'terms')) + '</div><div class="terms">' +
+        item.terms.map(function (t) {
+          return '<div class="term-row"><b>' + esc(t[0]) + '</b> ' + esc(t[1]) +
+            (t[2] ? ' · ' + esc(t[2]) : '') + '</div>';
+        }).join('') + '</div>';
+    }
+    $('readerBody').innerHTML = html;
+    $('readerBody').scrollTop = 0;
+
+    $('prevBtn').disabled = state.reader.index <= 0;
+    $('nextBtn').disabled = state.reader.index >= state.reader.list.length - 1;
+    $('readerPage').hidden = !pdfOf(row.docId);
+  }
+
+  function stepReader(delta) {
+    if (!state.reader) return;
+    var i = state.reader.index + delta;
+    if (i < 0 || i >= state.reader.list.length) return;
+    state.reader.index = i;
+    state.reader.chunkId = state.reader.list[i];
+    renderReader();
+  }
+
+  function closeReader() {
+    var el = $('reader');
+    el.classList.remove('show');
+    setTimeout(function () { el.hidden = true; }, 220);
+    state.reader = null;
+  }
+
+  /* ------------------------------------------------------------ 原文页 */
+
+  function pdfUrlFor(docId, page) {
+    var dpr = window.devicePixelRatio || 1;
+    var w = Math.round(Math.min(2200, Math.max(640, window.innerWidth * dpr)));
+    return nativeApi().pdfPageUrl(String(docId), page, w);
+  }
+
+  function openPdfViewer(docId, page) {
+    if (!pdfSupported()) { toast(ui('pdfOnlyApp')); return; }
+    var link = pdfOf(docId);
+    if (!link) { toast(ui('noPdf')); return; }
+
+    var last = parseInt(sit('specai.pdfpage.' + docId) || '0', 10);
+    var target = page || last || 1;
+    state.pdf = {
+      docId: String(docId),
+      pages: link.pages,
+      page: Math.max(1, Math.min(link.pages, target)),
+      error: false
+    };
+    renderPdf();
+    var el = $('pdfViewer');
+    el.hidden = false;
+    requestAnimationFrame(function () { el.classList.add('show'); });
+  }
+
+  function renderPdf() {
+    var p = state.pdf;
+    if (!p) return;
+    var doc = SpecEngine.getDoc(parseInt(p.docId, 10));
+    $('pdfDoc').textContent = doc ? doc.title : '';
+    $('pdfPos').textContent = p.page + ' / ' + p.pages;
+    $('pdfPageNum').textContent = p.page + ' / ' + p.pages;
+    $('pdfPrev').textContent = ui('pdfPrev');
+    $('pdfNext').textContent = ui('pdfNext');
+    $('pdfPrev').disabled = p.page <= 1;
+    $('pdfNext').disabled = p.page >= p.pages;
+
+    var img = $('pdfImg');
+    img.onerror = function () {
+      $('pdfBody').innerHTML = '<div class="pdf-hint">' + esc(ui('noPdf')) + '</div>';
+    };
+    img.onload = function () {
+      $('pdfBody').scrollTop = 0;
+    };
+    $('pdfBody').innerHTML = '';
+    $('pdfBody').appendChild(img);
+    img.src = pdfUrlFor(p.docId, p.page);
+    sit('specai.pdfpage.' + p.docId, String(p.page));
+  }
+
+  function stepPdf(delta) {
+    var p = state.pdf;
+    if (!p) return;
+    var next = p.page + delta;
+    if (next < 1 || next > p.pages) return;
+    p.page = next;
+    renderPdf();
+  }
+
+  function closePdfViewer() {
+    var el = $('pdfViewer');
+    el.classList.remove('show');
+    $('pdfBody').classList.remove('zoomed');
+    setTimeout(function () { el.hidden = true; }, 220);
+    state.pdf = null;
+  }
+
+  /* ------------------------------------------------------------ PDF 关联面板 */
+
+  function renderPdfPanel() {
+    if (!pdfSupported()) {
+      $('pdfPanel').hidden = true;
+      return;
+    }
+    $('pdfPanel').hidden = false;
+    $('pdfHint').textContent = ui('pdfHint');
+
+    var html = SpecEngine.listDocs().map(function (d) {
+      var link = pdfOf(d.id);
+      var stClass = 'st';
+      var stText;
+      if (link) {
+        stText = link.pages + ' ' + ui('pages') + ' · ' + (link.name || '');
+        if (d.page_count && link.pages !== d.page_count) {
+          stClass += ' warn';
+          stText = '⚠ ' + stText + ' (' + ui('pdfMismatch') + ')';
+        }
+      } else {
+        stText = d.page_count + ' ' + ui('pages');
+      }
+      return '<div class="pdf-row">' +
+        '<div class="pdf-main">' +
+        '<b>' + esc(shortTitle(d.title)) + '</b>' +
+        '<span class="' + stClass + '">' + esc(stText) + '</span>' +
+        '</div>' +
+        '<div class="pdf-act">' +
+        (link
+          ? '<button data-pdf-pick="' + d.id + '" class="on">' + esc(ui('pdfChange')) + '</button>' +
+            '<button data-pdf-clear="' + d.id + '">' + esc(ui('pdfClear')) + '</button>'
+          : '<button data-pdf-pick="' + d.id + '">' + esc(ui('pdfLink')) + '</button>') +
+        '</div>' +
+        '</div>';
+    }).join('');
+
+    $('pdfList').innerHTML = html;
+  }
+
+  function rerenderCards() {
+    if (!state.lastResult || !state.lastResult.items) return;
+    $('results').innerHTML = state.lastResult.items.map(renderCard).join('');
+  }
+
+  /* ------------------------------------------------------------ 我的 */
+
+  function renderMe() {
+    var s = SpecEngine.stats();
+    var key = state.lang === 'zh' ? '全离线可用' : 'Fully offline';
+    $('stats').innerHTML = [
+      ['docs', SpecEngine.listDocs().length, state.lang === 'zh' ? '本规范' : 'standards'],
+      ['chunks', s.chunks, state.lang === 'zh' ? '条条款' : 'clauses'],
+      ['tokens', s.tokens.toLocaleString(), state.lang === 'zh' ? '检索词条' : 'index terms'],
+      ['tr', s.translatedZh + '/' + s.translatedKo, state.lang === 'zh' ? '中/韩译文' : 'zh/ko translations']
+    ].map(function (row) {
+      return '<div class="stat"><b>' + esc(row[1]) + '</b><span>' + esc(row[2]) + '</span></div>';
+    }).join('') + '<div class="stat" style="grid-column:1/-1"><b>✓</b><span>' + esc(key) + '</span></div>';
+  }
+
+  /* ------------------------------------------------------------ 启动 */
+
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    if (window.SpecNative) return;                 // APK 版资源已内置，不需要缓存层
+    var host = location.hostname;
+    var local = (host === 'localhost' || host === '127.0.0.1' || host === '');
+    var force = /[?&]sw=1(&|$)/.test(location.search || '');
+    // 只在真正部署的场景注册：https，或非本机地址；本机开发默认不注册（避免改了代码看不到效果），
+    // 需要验证离线能力时加 ?sw=1
+    if (location.protocol !== 'https:' && local && !force) return;
+    if (location.protocol !== 'https:' && location.protocol !== 'http:') return;
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+  // 供原生返回键调用
+  window.SpecApp = {
+    onBack: function () { return window.__back ? window.__back() : false; }
+  };
+
+  // 供原生回传「PDF 关联结果」
+  window.SpecPdf = {
+    onLinked: function (docKey, ok, pages, name, message) {
+      refreshPdfLinks();
+      renderPdfPanel();
+      rerenderCards();
+      if (state.reader) {
+        var row = SpecEngine.getChunk(state.reader.chunkId);
+        $('readerPage').hidden = !(row && pdfOf(row.docId));
+      }
+      if (ok) toast(ui('pdfLinked') + ' · ' + pages + ' ' + ui('pages'));
+      else if (message) toast(message);
+      else toast(ui('pdfCancel'));
+    }
+  };
+})();

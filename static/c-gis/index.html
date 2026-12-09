@@ -34,6 +34,10 @@
   .meta{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;
     color:var(--muted);font-size:12px}
   .meta span{background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:3px 10px}
+  .btn.ghost {
+    background: transparent; color: var(--accent);
+    border: 1.5px solid var(--accent); height: 48px; font-size: 15.5px;
+  }
   .qr{display:flex;gap:16px;align-items:center}
   .qr canvas{width:132px;height:132px;border-radius:10px;background:#fff;padding:6px;flex:none}
   .qr .txt{min-width:0}
@@ -74,7 +78,27 @@
     </div>
   </div>
 
+  <div id="iosBanner" class="warn" hidden>
+    <b>检测到 iPhone / iPad</b>
+    iOS 不能安装 apk。请直接用下面「iPhone / iPad」卡片里的网页版：
+    在 Safari 里点「分享 → 添加到主屏幕」，就会得到独立图标、无地址栏、离线可用的 App。
+  </div>
+
+  <div class="card" id="iosCard">
+    <h2>iPhone / iPad</h2>
+    <p style="margin:0 0 10px;font-size:14px">
+      无需安装包：用 <b>Safari</b> 打开网页版 → 点底部「分享」→
+      <b>添加到主屏幕</b>，桌面上就多一个「规范检索」图标，打开时没有地址栏，断网也能用。
+    </p>
+    <a class="btn ghost" href="app/">打开网页版（iPhone / iPad）</a>
+    <p class="small muted" style="margin-top:10px;margin-bottom:0">
+      说明：iOS 不允许安装 apk，浏览器也不支持本地 PDF 渲染，所以 iOS 版以「条款原文 + 中文译文」的文字阅读为主；
+      需要翻原文页请用 Android 版或电脑版。
+    </p>
+  </div>
+
   <div class="card">
+    <h2>Android</h2>
     <a class="btn" href="C-GIS-StandardsFinder.apk" download="C-GIS规范检索-1.5.0.apk">
       下载安装包 <small>3.3 MB</small>
     </a>
@@ -102,8 +126,8 @@
     Chrome 可能会提示「此类文件可能有害」，选择「仍然下载 / 保留」即可。
   </div>
 
-  <div class="card">
-    <h2>安装三步</h2>
+  <div class="card" id="androidSteps">
+    <h2>Android 安装三步</h2>
     <ol class="steps">
       <li>在本页点「下载安装包」，保存到手机（约 3.3 MB）。</li>
       <li>在「文件管理 → 下载」里点开这个 apk，按提示允许「未知来源应用」安装。</li>
@@ -141,6 +165,21 @@
   var urlEl = document.getElementById('url');
   var canvas = document.getElementById('qr');
   urlEl.textContent = url;
+
+  // iPhone / iPad：把网页版（PWA）提到最前面，并说明不能装 apk
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+  if (isIOS) {
+    document.getElementById('iosBanner').hidden = false;
+    var ios = document.getElementById('iosCard');
+    var first = document.querySelector('.wrap > .card');
+    if (ios && first && first !== ios) first.parentNode.insertBefore(ios, first);
+    document.title = 'C-GIS 规范检索 · iPhone / iPad';
+    var h1 = document.querySelector('.hero h1');
+    if (h1) h1.textContent = 'C-GIS 规范检索 · iPhone / iPad';
+    var steps = document.getElementById('androidSteps');
+    if (steps) steps.hidden = true;        // apk 安装步骤对 iOS 无意义
+  }
 
   // 生成二维码：file:// 打开时没有可扫的网址，隐藏二维码区域
   try {
