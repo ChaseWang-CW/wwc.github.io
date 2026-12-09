@@ -801,6 +801,45 @@
     return out;
   }
 
+  /* 语义融合（RRF）：与桌面版 service._fuse_semantic 一致
+   * 语义权重要小于 1，保证 BM25 排第一的仍然排第一；语义只负责"字面检索不到时兜底"。 */
+  var SEM_WEIGHT = 0.55;
+  var RRF_K = 12;
+
+  function fuseSemantic(hits, sem) {
+    if (!sem || !sem.length) return hits;
+    var bmRank = new Map();
+    for (var i = 0; i < hits.length; i++) {
+      var cid0 = hits[i][1].id;
+      if (!bmRank.has(cid0)) bmRank.set(cid0, i);
+    }
+    var fused = new Map();
+    bmRank.forEach(function (r, cid) { fused.set(cid, 1.0 / (RRF_K + r + 1)); });
+    for (var j = 0; j < sem.length; j++) {
+      var s = sem[j];
+      fused.set(s.cid, (fused.get(s.cid) || 0) + SEM_WEIGHT / (RRF_K + j + 1));
+    }
+    var known = new Map();
+    for (var k = 0; k < hits.length; k++) known.set(hits[k][1].id, hits[k][0]);
+
+    var merged = [];
+    fused.forEach(function (f, cid) {
+      var row = state.byId.get(cid);
+      if (!row) return;
+      var sc = known.has(cid) ? known.get(cid) : 0;
+      merged.push([f, sc, row]);
+    });
+    merged.sort(function (a, b) { return b[0] - a[0]; });
+    var topF = merged.length ? merged[0][0] : 1;
+    var out = [];
+    for (var m = 0; m < merged.length; m++) {
+      var f2 = merged[m][0], sc2 = merged[m][1], row2 = merged[m][2];
+      if (sc2 >= 1e5) out.push([sc2, row2]);                 // 条文号精确命中永远置顶
+      else out.push([sc2 + (f2 / topF) * 500.0, row2]);
+    }
+    return out;
+  }
+
   function search(question, opts) {
     opts = opts || {};
     var topk = opts.topk || 6;
@@ -812,6 +851,13 @@
 
     var bq = buildQuery(q);
     var hits = kbSearch(bq.toks, topk, bq.phrases, bq.aliasTokens);
+
+    // 语义召回（如果调用方给了）：RRF 融合，只补充不推翻
+    var semUsed = 0;
+    if (opts.semantic && opts.semantic.length) {
+      semUsed = opts.semantic.length;
+      hits = fuseSemantic(hits, opts.semantic);
+    }
 
     // 术语定义类条款降权：问「要求/规定」时，定义不该压过实质条款
     if (!isDefinitional(q)) hits = downweightDefinitions(hits);
@@ -859,6 +905,7 @@
       keywords: keywords,
       sectionHints: secs,
       items: items,
+      sem_used: semUsed,
       offline: true
     };
   }

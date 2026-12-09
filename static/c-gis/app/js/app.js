@@ -23,6 +23,10 @@
       share: '分享', fav: '收藏', favOn: '已收藏', favOff: '已取消收藏',
       cite: '引用', citeLabel: '标准引用', citeCopy: '复制引用', citeCopyPage: '引用（含页码）',
       tablesLabel: '相关表格', refsLabel: '引用到的条款', refsExternal: '本库未收录', refsMissing: '未找到',
+      figLabel: '相关插图', semTitle: '语义检索', semOn: '已开启', semOff: '已关闭',
+      semIdle: '未加载', semLoading: '加载中…', semReady: '已就绪', semFailed: '不可用',
+      semHint: '开启后可以用大白话提问（例如「柜子里防触电的东西要求」），能命中字面搜不到的条款。首次加载约 35 MB，之后离线可用。',
+      semReadyToast: '语义检索已就绪',
       refParent: '（上级条款）', siblingsLabel: '其他规范里的同一章节', pageShort: '第{p}页',
       chipTable: '表格', chipSibling: '其他规范', chipRef: '引用',
       favTitle: '收藏的条款', noFav: '还没有收藏。打开条款后点右上角 ☆ 收藏。',
@@ -61,6 +65,10 @@
       share: 'Share', fav: 'Favourite', favOn: 'Saved', favOff: 'Removed',
       cite: 'Cite', citeLabel: 'Standard citation', citeCopy: 'Copy citation', citeCopyPage: 'Citation with page',
       tablesLabel: 'Related tables', refsLabel: 'References', refsExternal: 'not in library', refsMissing: 'not found',
+      figLabel: 'Figures', semTitle: 'Semantic search', semOn: 'On', semOff: 'Off',
+      semIdle: 'not loaded', semLoading: 'loading…', semReady: 'ready', semFailed: 'unavailable',
+      semHint: 'Ask in plain words and still find the clause. First load about 35 MB, then works offline.',
+      semReadyToast: 'Semantic search ready',
       refParent: '(parent clause)', siblingsLabel: 'Same clause in other standards', pageShort: 'p. {p}',
       chipTable: 'tables', chipSibling: 'other standards', chipRef: 'refs',
       favTitle: 'Saved clauses', noFav: 'Nothing saved yet. Open a clause and tap ☆.',
@@ -99,6 +107,10 @@
       share: '공유', fav: '즐겨찾기', favOn: '저장됨', favOff: '해제됨',
       cite: '인용', citeLabel: '표준 인용', citeCopy: '인용 복사', citeCopyPage: '인용(페이지 포함)',
       tablesLabel: '관련 표', refsLabel: '참조 조항', refsExternal: '미수록', refsMissing: '찾을 수 없음',
+      figLabel: '관련 그림', semTitle: '의미 검색', semOn: '켜짐', semOff: '꺼짐',
+      semIdle: '미로드', semLoading: '불러오는 중…', semReady: '준비됨', semFailed: '사용 불가',
+      semHint: '일상적인 말로 질문해도 관련 조항을 찾습니다. 첫 로드 약 35 MB, 이후 오프라인 사용 가능.',
+      semReadyToast: '의미 검색 준비 완료',
       refParent: '(상위 조항)', siblingsLabel: '다른 규격의 같은 조항', pageShort: '{p}페이지',
       chipTable: '표', chipSibling: '다른 규격', chipRef: '참조',
       favTitle: '저장한 조항', noFav: '저장한 조항이 없습니다. 조항을 열고 오른쪽 위 ☆를 누르세요.',
@@ -136,6 +148,7 @@
     pendingQuery: '',
     indexReady: false,
     readerScale: 1,
+    semanticOn: true,
     favs: [],
     ready: false
   };
@@ -347,6 +360,10 @@
       try { state.history = JSON.parse(savedHist) || []; } catch (e) { state.history = []; }
     }
     setReaderScale(parseFloat(sit('specai.readerScale') || '1'));
+    var savedSem = sit('specai.semantic');
+    if (savedSem === '0') state.semanticOn = false;
+    // ?sem=0 强制关闭（自动化测试用，避免每次都拉 35 MB 模型）
+    if (/[?&]sem=0(&|$)/.test(location.search || '')) state.semanticOn = false;
     var savedFavs = sit('specai.favs');
     if (savedFavs) {
       try { state.favs = JSON.parse(savedFavs) || []; } catch (e) { state.favs = []; }
@@ -396,6 +413,8 @@
       mark('specai:index-ready');
       updateIndexBadge();
       renderMe();
+      renderSemPanel();
+      maybeLoadSemantic();
       if (ok && state.pendingQuery) {
         var q = state.pendingQuery;
         state.pendingQuery = null;
@@ -434,6 +453,7 @@
     renderMe();
     renderPdfPanel();
     renderIosPanel();
+    renderSemPanel();
     bindEvents();
     renderHistory();
     $('verLine').textContent = 'v' + (manifest.version || '1.5.0') + ' · build ' + (manifest.built || '');
@@ -511,7 +531,7 @@
     var titles = document.querySelectorAll('.view-title');
     if (titles[0]) titles[0].textContent = ui('docs');
     if (titles[1]) titles[1].textContent = state.lang === 'zh' ? '我的' : (state.lang === 'en' ? 'Me' : '내 정보');
-    var panelKeys = { history: 'history', lang: 'lang', fav: 'favTitle', reader: 'fontSize', stats: 'stats', pdf: 'pdfTitle', ios: 'iosTitle', install: 'install', about: 'about' };
+    var panelKeys = { history: 'history', lang: 'lang', fav: 'favTitle', sem: 'semTitle', reader: 'fontSize', stats: 'stats', pdf: 'pdfTitle', ios: 'iosTitle', install: 'install', about: 'about' };
     Object.keys(panelKeys).forEach(function (key) {
       var box = document.querySelector('[data-panel="' + key + '"] .panel-title');
       if (box) box.textContent = ui(panelKeys[key]);
@@ -637,6 +657,14 @@
       setLang(b.getAttribute('data-lang'));
     });
 
+    $('semSeg').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-sem]');
+      if (!b) return;
+      setSemanticEnabled(b.getAttribute('data-sem') === '1');
+    });
+    $('figBack').addEventListener('click', closeFigViewer);
+    $('figBody').addEventListener('click', closeFigViewer);
+
     $('fsSeg').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-fs]');
       if (!b) return;
@@ -682,6 +710,11 @@
           copyText(c);
           toast(ui('copied') + '：' + c);
         }
+        return;
+      }
+      var figBtn = e.target.closest('[data-fig]');
+      if (figBtn) {
+        openFigViewer(figBtn.getAttribute('data-fig'), figBtn.getAttribute('data-figcap'));
         return;
       }
       var refBtn = e.target.closest('[data-ref]');
@@ -788,6 +821,7 @@
 
     // 物理返回键：交给 JS 决定是「关闭原文页 / 关闭阅读器 / 切回检索」还是退出应用
     window.__back = function () {
+      if ($('figViewer') && $('figViewer').classList.contains('show')) { closeFigViewer(); return true; }
       if (state.pdf) { closePdfViewer(); return true; }
       if (state.reader) { closeReader(); return true; }
       if (state.view !== 'search') { switchView('search'); return true; }
@@ -860,7 +894,7 @@
     return r ? SpecEngine.itemFor(r, state.lang, []) : null;
   }
 
-  function doSearch(question) {
+  async function doSearch(question) {
     var q = String(question || '').trim();
     if (!q) { $('q').focus(); return; }
     if (!SpecEngine.isIndexReady()) {
@@ -874,14 +908,19 @@
     $('q').value = q;
 
     var t0 = performance.now();
-    var res = SpecEngine.search(q, { topk: 8 });
+    // 语义召回：就绪且开启时先算（约 60~120 ms），再与 BM25 做 RRF 融合
+    var sem = null;
+    if (state.semanticOn && window.SpecSem && SpecSem.status() === 'ready') {
+      try { sem = await SpecSem.search(q, 60); } catch (e) { sem = null; }
+    }
+    var res = SpecEngine.search(q, { topk: 8, semantic: sem });
     var items = res.items;
 
     if (state.docFilter) {
       items = items.filter(function (it) { return it.doc_id === state.docFilter; });
       if (!items.length) {
         // 限定规范内没有结果时，退回全文检索并只保留该规范
-        var all = SpecEngine.search(q, { topk: 30 }).items;
+        var all = SpecEngine.search(q, { topk: 30, semantic: sem }).items;
         items = all.filter(function (it) { return it.doc_id === state.docFilter; }).slice(0, 8);
       }
     }
@@ -920,8 +959,13 @@
     if (it.doc_status && it.doc_status.status !== 'current') {
       chips.push('<span class="chip warn">' + esc(it.doc_status.label) + '</span>');
     }
-    if (it.tables && it.tables.length) {
-      chips.push('<span class="chip">' + esc(ui('chipTable')) + ' ' + it.tables.length + '</span>');
+    var tblCount = (it.tables || []).filter(function (tb) {
+      return (tb.r || []).some(function (row) {
+        return (row || []).some(function (c) { return c && String(c).trim(); });
+      });
+    }).length;
+    if (tblCount) {
+      chips.push('<span class="chip">' + esc(ui('chipTable')) + ' ' + tblCount + '</span>');
     }
     if (it.siblings && it.siblings.length) {
       chips.push('<span class="chip">' + esc(ui('chipSibling')) + ' ' + it.siblings.length + '</span>');
@@ -1164,9 +1208,15 @@
     }
 
     // 结构化表格（桌面版 2.5 提取的表格，手机直接渲染）
-    if (item.tables && item.tables.length) {
+    // 有些表只有编号没有内容（提取失败），这类不展示，避免"未识别出表格内容"
+    var usableTables = (item.tables || []).filter(function (tb) {
+      return (tb.r || []).some(function (row) {
+        return (row || []).some(function (c) { return c && String(c).trim(); });
+      });
+    });
+    if (usableTables.length) {
       html += '<div class="sec-label">' + esc(ui('tablesLabel')) + '</div>';
-      item.tables.forEach(function (tb) {
+      usableTables.forEach(function (tb) {
         var cap = tb.cap || '';
         if (tb.no && cap.indexOf(tb.no) !== 0) cap = tb.no + ' — ' + cap;
         if (!cap) cap = tb.no || '';
@@ -1202,6 +1252,17 @@
         item.siblings.map(function (s) {
           return '<button data-ref="' + s.chunk_id + '"><b>' + esc(s.section_no) + '</b>' +
             esc(shortTitle(s.title)) + ' · ' + esc(ui('pageShort').replace('{p}', s.page)) + '</button>';
+        }).join('') + '</div>';
+    }
+
+    // 插图（桌面版从 PDF 裁出来的图，手机端看得到原件里的图）
+    if (item.figures && item.figures.length) {
+      html += '<div class="sec-label">' + esc(ui('figLabel')) + '</div><div class="fig-grid">' +
+        item.figures.map(function (fg) {
+          return '<button class="fig-item" data-fig="' + esc(fg.img) + '" data-figcap="' +
+            esc((fg.no || '') + (fg.cap ? ' ' + fg.cap : '')) + '">' +
+            '<img src="figures/' + esc(fg.img) + '" alt="" loading="lazy">' +
+            '<span>' + esc(fg.no || '') + '</span></button>';
         }).join('') + '</div>';
     }
 
@@ -1412,6 +1473,58 @@
   function rerenderCards() {
     if (!state.lastResult || !state.lastResult.items) return;
     $('results').innerHTML = state.lastResult.items.map(renderCard).join('');
+  }
+
+  function openFigViewer(img, cap) {
+    $('figImg').src = 'figures/' + img;
+    $('figCap').textContent = cap || '';
+    $('figTitle').textContent = state.reader
+      ? (SpecEngine.getDoc(SpecEngine.getChunk(state.reader.chunkId).docId) || {}).title || ''
+      : '';
+    var el = $('figViewer');
+    el.hidden = false;
+    requestAnimationFrame(function () { el.classList.add('show'); });
+  }
+
+  function closeFigViewer() {
+    var el = $('figViewer');
+    el.classList.remove('show');
+    setTimeout(function () { el.hidden = true; }, 200);
+  }
+
+  /* ------------------------------------------------------------ 语义检索面板 */
+
+  function renderSemPanel() {
+    var hint = $('semHint');
+    var stateEl = $('semState');
+    if (!hint) return;
+    hint.textContent = ui('semHint');
+    var btns = document.querySelectorAll('#semSeg button');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('on', (btns[i].getAttribute('data-sem') === '1') === !!state.semanticOn);
+    }
+    if (!state.semanticOn) { stateEl.textContent = ui('semOff') + ' · ' + ui('semIdle'); return; }
+    if (!window.SpecSem) { stateEl.textContent = ui('semFailed'); return; }
+    var st = SpecSem.status();
+    var label = st === 'ready' ? ui('semReady') : (st === 'loading' ? ui('semLoading')
+      : (st === 'failed' ? ui('semFailed') + ' · ' + (SpecSem.error() || '') : ui('semIdle')));
+    stateEl.textContent = ui('semOn') + ' · ' + label;
+  }
+
+  function setSemanticEnabled(on) {
+    state.semanticOn = !!on;
+    sit('specai.semantic', on ? '1' : '0');
+    renderSemPanel();
+    if (on) maybeLoadSemantic();
+  }
+
+  function maybeLoadSemantic() {
+    if (!state.semanticOn || !window.SpecSem) return;
+    if (SpecSem.status() === 'ready' || SpecSem.status() === 'loading') return;
+    SpecSem.load().then(function (st) {
+      renderSemPanel();
+      if (st === 'ready') toast(ui('semReadyToast'));
+    });
   }
 
   /* ------------------------------------------------------------ 我的 */

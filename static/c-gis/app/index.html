@@ -105,6 +105,16 @@
       <div id="favList" class="fav-list"></div>
     </div>
 
+    <div class="panel" data-panel="sem">
+      <div class="panel-title">语义检索</div>
+      <div class="seg" id="semSeg">
+        <button data-sem="1">开启</button>
+        <button data-sem="0">关闭</button>
+      </div>
+      <p class="small muted" id="semHint"></p>
+      <p class="small"><b id="semState"></b></p>
+    </div>
+
     <div class="panel" data-panel="reader">
       <div class="panel-title">正文字号</div>
       <div class="seg" id="fsSeg">
@@ -195,6 +205,15 @@
   </footer>
 </div>
 
+<!-- ==================== 插图查看 ==================== -->
+<div id="figViewer" class="fig-viewer" hidden>
+  <header class="reader-top">
+    <button id="figBack" class="icon-btn" aria-label="返回">‹</button>
+    <div class="reader-head"><b id="figTitle"></b><span id="figCap"></span></div>
+  </header>
+  <div class="fig-body" id="figBody"><img id="figImg" alt="插图"></div>
+</div>
+
 <div id="toast" class="toast" hidden></div>
 
 <!-- ==================== 原文页阅读器 ==================== -->
@@ -221,6 +240,7 @@
 <script src="js/i18n.js"></script>
 <script src="js/cite.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/semantic.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
