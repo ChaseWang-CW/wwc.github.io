@@ -22,6 +22,9 @@
       page: '原文页', pdfTitle: '原文 PDF（可选）',
       share: '分享', fav: '收藏', favOn: '已收藏', favOff: '已取消收藏',
       cite: '引用', citeLabel: '标准引用', citeCopy: '复制引用', citeCopyPage: '引用（含页码）',
+      tablesLabel: '相关表格', refsLabel: '引用到的条款', refsExternal: '本库未收录', refsMissing: '未找到',
+      refParent: '（上级条款）', siblingsLabel: '其他规范里的同一章节', pageShort: '第{p}页',
+      chipTable: '表格', chipSibling: '其他规范', chipRef: '引用',
       favTitle: '收藏的条款', noFav: '还没有收藏。打开条款后点右上角 ☆ 收藏。',
       viewSourcePage: '查看原文第 {p} 页',
       pdfLink: '关联 PDF', pdfChange: '更换', pdfClear: '解除',
@@ -57,6 +60,9 @@
       page: 'Source page', pdfTitle: 'Source PDF (optional)',
       share: 'Share', fav: 'Favourite', favOn: 'Saved', favOff: 'Removed',
       cite: 'Cite', citeLabel: 'Standard citation', citeCopy: 'Copy citation', citeCopyPage: 'Citation with page',
+      tablesLabel: 'Related tables', refsLabel: 'References', refsExternal: 'not in library', refsMissing: 'not found',
+      refParent: '(parent clause)', siblingsLabel: 'Same clause in other standards', pageShort: 'p. {p}',
+      chipTable: 'tables', chipSibling: 'other standards', chipRef: 'refs',
       favTitle: 'Saved clauses', noFav: 'Nothing saved yet. Open a clause and tap ☆.',
       viewSourcePage: 'View source page {p}',
       pdfLink: 'Link PDF', pdfChange: 'Change', pdfClear: 'Unlink',
@@ -92,6 +98,9 @@
       page: '원문 페이지', pdfTitle: '원문 PDF (선택)',
       share: '공유', fav: '즐겨찾기', favOn: '저장됨', favOff: '해제됨',
       cite: '인용', citeLabel: '표준 인용', citeCopy: '인용 복사', citeCopyPage: '인용(페이지 포함)',
+      tablesLabel: '관련 표', refsLabel: '참조 조항', refsExternal: '미수록', refsMissing: '찾을 수 없음',
+      refParent: '(상위 조항)', siblingsLabel: '다른 규격의 같은 조항', pageShort: '{p}페이지',
+      chipTable: '표', chipSibling: '다른 규격', chipRef: '참조',
       favTitle: '저장한 조항', noFav: '저장한 조항이 없습니다. 조항을 열고 오른쪽 위 ☆를 누르세요.',
       viewSourcePage: '원문 {p}페이지 보기',
       pdfLink: 'PDF 연결', pdfChange: '변경', pdfClear: '해제',
@@ -353,10 +362,22 @@
       SpecGlossary.init(r[0]);
       SpecI18n.init(r[1]);
       setProgress(34, ui('loading'));
-      return loadJson('chunks.json');
-    }).then(function (chunks) {
-      // 条款文本先到就能显示界面；检索索引（3.7 MB）在后台继续加载
-      SpecEngine.init({ manifest: manifestRef, chunks: chunks, index: null, extras: true });
+      // 表格/插图元数据很小（~70 KB），和条款一起给；检索索引仍在后台
+      return Promise.all([
+        loadJson('chunks.json'),
+        loadJson('tables.json').catch(function () { return []; }),
+        loadJson('figures.json').catch(function () { return []; })
+      ]);
+    }).then(function (pack) {
+      var chunks = pack[0];
+      SpecEngine.init({
+        manifest: manifestRef,
+        chunks: chunks,
+        index: null,
+        tables: pack[1],
+        figures: pack[2],
+        extras: true
+      });
       mark('specai:chunks-loaded');
       setProgress(100, '');
       state.ready = true;
@@ -663,6 +684,12 @@
         }
         return;
       }
+      var refBtn = e.target.closest('[data-ref]');
+      if (refBtn) {
+        var rid = parseInt(refBtn.getAttribute('data-ref'), 10);
+        if (rid) openReader(rid);
+        return;
+      }
       var b = e.target.closest('[data-same]');
       if (!b || !state.reader) return;
       var id = parseInt(b.getAttribute('data-same'), 10);
@@ -889,6 +916,20 @@
     var kws = (it.terms || []).slice(0, 4);
     var loc = it.loc || '';
     var trans = it.translation || '';
+    var chips = [];
+    if (it.doc_status && it.doc_status.status !== 'current') {
+      chips.push('<span class="chip warn">' + esc(it.doc_status.label) + '</span>');
+    }
+    if (it.tables && it.tables.length) {
+      chips.push('<span class="chip">' + esc(ui('chipTable')) + ' ' + it.tables.length + '</span>');
+    }
+    if (it.siblings && it.siblings.length) {
+      chips.push('<span class="chip">' + esc(ui('chipSibling')) + ' ' + it.siblings.length + '</span>');
+    }
+    var refHit = (it.refs || []).filter(function (r) { return r.found; }).length;
+    if (refHit) chips.push('<span class="chip">' + esc(ui('chipRef')) + ' ' + refHit + '</span>');
+    var extrasChips = chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '';
+
     var kwChips = (state.lastResult && state.lastResult.keywords || [])
       .slice(0, 6)
       .map(function (k) { return '<span>' + esc(k) + '</span>'; }).join('');
@@ -910,6 +951,7 @@
       (it.page ? '<span class="card-page">' + esc(it.page) + '</span>' : '') +
       '</div>' +
       '<div class="loc">' + esc(loc) + '</div>' +
+      extrasChips +
       (kwChips ? '<div class="kws">' + kwChips + '</div>' : '') +
       '<div class="sec-label">' + esc(SpecI18n.t(state.lang, 'original')) + '</div>' +
       '<div class="orig">' + highlight(it.excerpt || it.full_text || '', state.lastResult && state.lastResult.keywords) + '</div>' +
@@ -962,10 +1004,17 @@
   function renderDocs() {
     var docs = SpecEngine.listDocs();
     $('docList').innerHTML = docs.map(function (d) {
+      var st = SpecEngine.docStatus(d.id, state.lang);
+      var badge = st.status !== 'current'
+        ? '<span class="doc-badge ' + esc(st.status) + '">' + esc(st.label) + '</span>'
+        : '';
+      var sub = (state.lang === 'zh' ? (d.subtitle_zh || d.subtitle) : d.subtitle) || '';
+      var extra = st.superseded_by ? ' · ' + esc(st.superseded_by) : '';
       return '<button class="doc-card" data-docid="' + d.id + '">' +
-        '<b>' + esc(d.title) + '</b>' +
+        '<b>' + esc(d.title) + badge + '</b>' +
         '<span class="meta">' + (d.page_count || 0) + ' ' + esc(ui('pages')) + ' · ' +
-        (d.chunk_count || 0) + ' ' + esc(ui('clauses')) + '</span>' +
+        (d.chunk_count || 0) + ' ' + esc(ui('clauses')) + extra + '</span>' +
+        (sub ? '<span class="meta doc-sub">' + esc(sub) + '</span>' : '') +
         '<span class="go">' + (state.lang === 'zh' ? '查看条文目录 ›' : 'Browse clauses ›') + '</span>' +
         '</button>';
     }).join('');
@@ -1114,6 +1163,48 @@
         }).join('') + '</div>';
     }
 
+    // 结构化表格（桌面版 2.5 提取的表格，手机直接渲染）
+    if (item.tables && item.tables.length) {
+      html += '<div class="sec-label">' + esc(ui('tablesLabel')) + '</div>';
+      item.tables.forEach(function (tb) {
+        var cap = tb.cap || '';
+        if (tb.no && cap.indexOf(tb.no) !== 0) cap = tb.no + ' — ' + cap;
+        if (!cap) cap = tb.no || '';
+        html += '<div class="table-card">' +
+          '<div class="table-cap">' + esc(cap) +
+          (tb.page ? ' · ' + esc(ui('pageShort').replace('{p}', tb.page)) : '') + '</div>' +
+          renderTable(tb) + '</div>';
+      });
+    }
+
+    // 交叉引用：这条引用到的条款能不能点过去
+    if (item.refs && item.refs.length) {
+      var usable = item.refs.filter(function (r) { return r.found; });
+      var external = item.refs.length - usable.length;
+      html += '<div class="sec-label">' + esc(ui('refsLabel')) +
+        (external ? ' <span class="muted">(' + external + ' ' + esc(ui('refsExternal')) + ')</span>' : '') +
+        '</div><div class="ref-list">' +
+        item.refs.map(function (r) {
+          if (r.found) {
+            return '<button data-ref="' + r.chunk_id + '"><b>' + esc(r.sec) + '</b>' +
+              esc(shortTitle(r.title)) + ' · ' + esc(ui('pageShort').replace('{p}', r.page)) +
+              (r.reason === 'parent' ? ' <span class="muted">' + esc(ui('refParent')) + '</span>' : '') +
+              '</button>';
+          }
+          return '<div class="ref-miss">' + esc(r.raw || r.sec) +
+            ' <span class="muted">· ' + esc(r.reason === 'external' ? ui('refsExternal') : ui('refsMissing')) + '</span></div>';
+        }).join('') + '</div>';
+    }
+
+    // 其他规范里的对应条款
+    if (item.siblings && item.siblings.length) {
+      html += '<div class="sec-label">' + esc(ui('siblingsLabel')) + '</div><div class="ref-list">' +
+        item.siblings.map(function (s) {
+          return '<button data-ref="' + s.chunk_id + '"><b>' + esc(s.section_no) + '</b>' +
+            esc(shortTitle(s.title)) + ' · ' + esc(ui('pageShort').replace('{p}', s.page)) + '</button>';
+        }).join('') + '</div>';
+    }
+
     // 同一条款被切到多个片段时，列出来便于对照阅读
     var same = sameSectionChunks(row, 4);
     if (same.length) {
@@ -1144,6 +1235,38 @@
     $('prevBtn').disabled = state.reader.index <= 0;
     $('nextBtn').disabled = state.reader.index >= state.reader.list.length - 1;
     updateFavButton();
+  }
+
+  /** 把 {h:表头, r:行} 渲染成可横滑的表格（顺手丢掉整列都为空的列） */
+  function renderTable(tb) {
+    var head = (tb.h || []).slice();
+    var rows = (tb.r || []).slice(0, 40);
+    var width = head.length;
+    for (var i = 0; i < rows.length; i++) width = Math.max(width, (rows[i] || []).length);
+
+    var keep = [];
+    for (var c = 0; c < width; c++) {
+      var empty = true;
+      for (var r = 0; r < rows.length && empty; r++) {
+        var cell = (rows[r] || [])[c];
+        if (cell && String(cell).trim()) empty = false;
+      }
+      if (!empty || (head[c] && String(head[c]).trim())) keep.push(c);
+    }
+    if (!keep.length) return '<div class="muted small">（未识别出表格内容）</div>';
+
+    var headHtml = keep.map(function (c) {
+      return '<th>' + esc(head[c] || '') + '</th>';
+    }).join('');
+    var bodyHtml = rows.map(function (row) {
+      return '<tr>' + keep.map(function (c) {
+        return '<td>' + esc((row || [])[c] || '') + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    if (!headHtml && !bodyHtml) return '<div class="muted small">（未识别出表格内容）</div>';
+    return '<div class="table-wrap"><table class="spec-table">' +
+      (headHtml ? '<thead><tr>' + headHtml + '</tr></thead>' : '') +
+      '<tbody>' + bodyHtml + '</tbody></table></div>';
   }
 
   /** 同一本规范里、section_no 相同但不同片段的条款（长条款常被切成多块） */

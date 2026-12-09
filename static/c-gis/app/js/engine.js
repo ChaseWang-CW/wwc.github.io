@@ -26,10 +26,24 @@
     vocab: {},
     postings: {},
     phrases: {},
+    tables: [],            // 结构化表格（桌面版 2.5 的 tables 表）
+    figures: [],           // 插图元数据（图片本体暂不随包）
     n: 0,
     avgdl: 1,
     extras: false          // 质量增强（缩写归一 / 排版归一）：默认关，测试时可与桌面版严格对齐
   };
+
+  var STATUS_LABEL = {
+    current: ['现行', 'Current', '현행'],
+    superseded: ['已被替代', 'Superseded', '대체됨'],
+    withdrawn: ['已废止', 'Withdrawn', '폐지됨']
+  };
+
+  function statusLabel(status, lang) {
+    var idx = lang === 'en' ? 1 : (lang === 'ko' ? 2 : 0);
+    var pair = STATUS_LABEL[status] || STATUS_LABEL.current;
+    return pair[idx];
+  }
 
   function rowOf(c) {
     return {
@@ -47,6 +61,11 @@
     state.vocab = (data.index && data.index.v) || {};
     state.postings = (data.index && data.index.p) || {};
     state.phrases = (data.index && data.index.h) || {};
+    state.tables = data.tables || [];
+    state.figures = data.figures || [];
+    state._tablesByDoc = null;
+    state._figuresByDoc = null;
+    state._secIndex = null;
     state.indexReady = !!(data.index && data.index.v);
     state.chunks = data.chunks || [];
     state.byId = new Map();
@@ -360,6 +379,215 @@
     return joined.join(' ');
   }
 
+  /* ---------------- 文档状态 / 副标题 / 表格 / 兄弟条款 / 交叉引用 ---------------- */
+
+  function docStatus(docId, lang) {
+    var d = state.docById.get(docId) || {};
+    var st = d.status || 'current';
+    return {
+      status: st,
+      label: statusLabel(st, lang || 'zh'),
+      superseded_by: d.superseded_by || '',
+      edition: d.edition || '',
+      issued: d.issued || ''
+    };
+  }
+
+  function subtitleOf(docId) {
+    var d = state.docById.get(docId) || {};
+    return [d.subtitle || '', d.subtitle_zh || ''];
+  }
+
+  function tablesByDoc() {
+    if (!state._tablesByDoc) {
+      var m = new Map();
+      for (var i = 0; i < state.tables.length; i++) {
+        var t = state.tables[i];
+        var arr = m.get(t.doc);
+        if (!arr) { arr = []; m.set(t.doc, arr); }
+        arr.push(t);
+      }
+      m.forEach(function (arr) { arr.sort(function (a, b) { return a.page - b.page || a.id - b.id; }); });
+      state._tablesByDoc = m;
+    }
+    return state._tablesByDoc;
+  }
+
+  function figuresByDoc() {
+    if (!state._figuresByDoc) {
+      var m = new Map();
+      for (var i = 0; i < state.figures.length; i++) {
+        var f = state.figures[i];
+        var arr = m.get(f.doc);
+        if (!arr) { arr = []; m.set(f.doc, arr); }
+        arr.push(f);
+      }
+      state._figuresByDoc = m;
+    }
+    return state._figuresByDoc;
+  }
+
+  function inPageRange(item, p1, p2) {
+    var pg = item.page || 0;
+    if (!p1) return true;
+    return pg >= p1 && pg <= (p2 || p1);
+  }
+
+  function tablesFor(docId, p1, p2) {
+    var arr = tablesByDoc().get(docId) || [];
+    var out = [];
+    for (var i = 0; i < arr.length && out.length < 4; i++) {
+      if (inPageRange(arr[i], p1, p2)) out.push(arr[i]);
+    }
+    return out;
+  }
+
+  function figuresFor(docId, p1, p2) {
+    var arr = figuresByDoc().get(docId) || [];
+    var out = [];
+    for (var i = 0; i < arr.length && out.length < 4; i++) {
+      if (inPageRange(arr[i], p1, p2)) out.push(arr[i]);
+    }
+    return out;
+  }
+
+  /** 同一 section_no 在其它规范里的对应条款（工程上最容易踩坑的地方） */
+  function siblingsFor(row, limit) {
+    limit = limit || 3;
+    if (!row.sec) return [];
+    if (!state._secIndex) {
+      var m = new Map();
+      for (var i = 0; i < state.ordered.length; i++) {
+        var r = state.ordered[i];
+        if (!r.sec) continue;
+        var arr = m.get(r.sec);
+        if (!arr) { arr = []; m.set(r.sec, arr); }
+        arr.push(r);
+      }
+      state._secIndex = m;
+    }
+    var list = state._secIndex.get(row.sec) || [];
+    var out = [];
+    for (var j = 0; j < list.length && out.length < limit; j++) {
+      var r2 = list[j];
+      if (r2.docId === row.docId) continue;
+      out.push({
+        doc_id: r2.docId,
+        title: docTitle(r2.docId),
+        section_no: r2.sec,
+        page: r2.ps || 0,
+        chunk_id: r2.id
+      });
+    }
+    return out;
+  }
+
+  /* 交叉引用：移植自桌面版 refs.py（抽取 + 库内解析，只展开 1 跳） */
+  var RE_REF_SUB = /[Ss]ub-?\s?clauses?\s+(\d{1,2}(?:\.\d{1,3}){0,4})\s+of\s+(?:this\s+document|IEC\s+(6\d{4}(?:-\d+)?))/gi;
+  var RE_REF_CLAUSE = /[Cc]lauses?\s+(\d{1,2})\s+of\s+(?:this\s+document|IEC\s+(6\d{4}(?:-\d+)?))/gi;
+  var RE_REF_SEE = /(?:[Ss]ee\s+also\s+|[Ss]ee\s+|参见\s*|見\s*|见\s*)(\d{1,2}(?:\.\d{1,3}){1,4})(?!\s*(?:kV|kA|mm|ms|Hz|%))/g;
+  var RE_REF_DEFINED = /(?:defined|specified|given|listed|described|set\s+out|stated|detailed|indicated|shown)\s+in\s+(\d{1,2}(?:\.\d{1,3}){1,4})(?!\s*(?:kV|kA|mm|ms|Hz|%))/gi;
+  var RE_REF_ACCORD = /(?:[Aa]ccording\s+to|[Ii]n\s+accordance\s+with)\s+(\d{1,2}(?:\.\d{1,3}){1,4})/g;
+  var RE_REF_ANNEX = /[Aa]nnex\s+([A-Z])(?![a-z])/g;
+  var RE_REF_ANNEX_SUB = /\b([A-Z])\.(\d{1,2}(?:\.\d{1,3}){0,3})\b/g;
+  var RE_REF_STD_NEAR = /IEC\s+(6\d{4}(?:-\d+)?)/;
+
+  function normalizeCode(s) {
+    var m = String(s || '').match(/(6\d{4}(?:-\d+)?)/);
+    return m ? m[1] : '';
+  }
+
+  function extractRefs(text) {
+    var t = String(text || '');
+    var out = [];
+    var seen = {};
+    function add(kind, sec, std, raw) {
+      var key = kind + '|' + (sec || '') + '|' + (std || '');
+      if (seen[key]) return;
+      seen[key] = 1;
+      out.push({ kind: kind, std: std || '', sec: sec || '', raw: String(raw).slice(0, 60) });
+    }
+    var m;
+    while ((m = RE_REF_SUB.exec(t)) !== null) add('clause', m[1], m[2] || '', m[0]);
+    while ((m = RE_REF_CLAUSE.exec(t)) !== null) add('clause', m[1], m[2] || '', m[0]);
+    while ((m = RE_REF_SEE.exec(t)) !== null) add('see', m[1], '', m[0]);
+    while ((m = RE_REF_DEFINED.exec(t)) !== null) add('see', m[1], '', m[0]);
+    while ((m = RE_REF_ACCORD.exec(t)) !== null) add('see', m[1], '', m[0]);
+    while ((m = RE_REF_ANNEX.exec(t)) !== null) add('annex', m[1], '', m[0]);
+    while ((m = RE_REF_ANNEX_SUB.exec(t)) !== null) add('annex_sub', m[1] + '.' + m[2], '', m[0]);
+
+    var near = t.match(RE_REF_STD_NEAR);
+    if (near) {
+      for (var i = 0; i < out.length; i++) {
+        if (!out[i].std && out[i].kind === 'clause') out[i].std = near[1];
+      }
+    }
+    return out;
+  }
+
+  /** 在库内找引用目标：精确 → 前缀 → 逐级上级 */
+  function resolveRef(docId, r) {
+    var myCode = normalizeCode((state.docById.get(docId) || {}).title || '');
+    var std = normalizeCode(r.std) || myCode;
+    var targetDoc = (!r.std || std === myCode) ? docId : byCodeDoc(std);
+    var item = {
+      kind: r.kind, raw: r.raw, std: std, sec: r.sec, found: false,
+      page: 0, chunk_id: 0, doc_id: targetDoc || 0, title: '', reason: ''
+    };
+    if (!targetDoc) { item.reason = 'external'; return item; }
+
+    var rows = docChunks(targetDoc);
+    function find(pred) {
+      for (var i = 0; i < rows.length; i++) if (pred(rows[i])) return rows[i];
+      return null;
+    }
+    var hit = null;
+    if (r.kind === 'annex' || r.kind === 'annex_sub') {
+      var pref = r.sec;
+      hit = find(function (x) { return x.sec && (x.sec === pref || x.sec.indexOf(pref + '.') === 0); });
+    } else {
+      hit = find(function (x) { return x.sec === r.sec; })
+        || find(function (x) { return x.sec && x.sec.indexOf(r.sec + '.') === 0; });
+    }
+    if (!hit) {
+      // 退到最近上级条款（3.2.1 可能被合并在 3.2 里）
+      var probe = r.sec;
+      while (probe.indexOf('.') > 0) {
+        probe = probe.slice(0, probe.lastIndexOf('.'));
+        hit = find(function (x) { return x.sec === probe; });
+        if (hit) { item.reason = 'parent'; item.sec = probe; break; }
+      }
+      if (!hit) { item.reason = 'missing'; return item; }
+    }
+    item.found = true;
+    item.page = hit.ps || 0;
+    item.chunk_id = hit.id;
+    item.title = docTitle(targetDoc);
+    return item;
+  }
+
+  function byCodeDoc(code) {
+    var docs = state.docs;
+    for (var i = 0; i < docs.length; i++) {
+      if (normalizeCode(docs[i].title) === code) return docs[i].id;
+    }
+    return 0;
+  }
+
+  function refsFor(row, limit) {
+    try {
+      var got = extractRefs(row.text || '');
+      if (!got.length) return [];
+      var out = [];
+      for (var i = 0; i < got.length && out.length < (limit || 6); i++) {
+        out.push(resolveRef(row.docId, got[i]));
+      }
+      return out;
+    } catch (e) {
+      return [];
+    }
+  }
+
   function toItem(row, score, n, keywords, zhText, lang) {
     var chapter = row.chapter || '';
     var sectionNo = row.sec || '';
@@ -413,7 +641,15 @@
       translation: translation,
       terms: SpecGlossary.termTable(full, 6),
       full_text: full,
-      score: Math.round(score * 10000) / 10000
+      score: Math.round(score * 10000) / 10000,
+      // 桌面版 2.5 新增：文档状态、副标题、表格 / 插图、兄弟条款、交叉引用
+      doc_status: docStatus(row.docId, lang),
+      subtitle: subtitleOf(row.docId)[0],
+      subtitle_zh: subtitleOf(row.docId)[1],
+      tables: tablesFor(row.docId, ps, pe),
+      figures: figuresFor(row.docId, ps, pe),
+      siblings: siblingsFor(row, 3),
+      refs: refsFor(row, 6)
     };
   }
 
@@ -541,6 +777,30 @@
     };
   }
 
+  // 术语与定义章：问"要求/规定"时不该压过实质条款（桌面版 2.5 的 _downweight_definitions）
+  var RE_DEFINITIONAL = /(是什么|什么是|定义|含义|概念|指的是|术语|怎么定义|what\s+is|what\s+are|define|definition|term\b|meaning)/i;
+  var RE_CHAPTER_DEF = /(terms\s+and\s+definitions|definitions|术语和定义|术语与定义|术语)/i;
+
+  function isDefinitional(question) {
+    return RE_DEFINITIONAL.test(question || '');
+  }
+
+  function downweightDefinitions(hits, factor) {
+    factor = factor || 0.55;
+    var out = [];
+    for (var i = 0; i < hits.length; i++) {
+      var sc = hits[i][0];
+      var row = hits[i][1];
+      if (sc < 1e5) {
+        var ch = row.chapter || '';
+        if (RE_CHAPTER_DEF.test(ch)) sc = sc * factor;
+      }
+      out.push([sc, row]);
+    }
+    out.sort(function (a, b) { return b[0] - a[0]; });
+    return out;
+  }
+
   function search(question, opts) {
     opts = opts || {};
     var topk = opts.topk || 6;
@@ -552,6 +812,9 @@
 
     var bq = buildQuery(q);
     var hits = kbSearch(bq.toks, topk, bq.phrases, bq.aliasTokens);
+
+    // 术语定义类条款降权：问「要求/规定」时，定义不该压过实质条款
+    if (!isDefinitional(q)) hits = downweightDefinitions(hits);
     var keywords = bq.keywords;
     var secs = bq.secs;
 
@@ -682,6 +945,13 @@
     toc: toc,
     stats: stats,
     itemFor: itemFor,
+    docStatus: docStatus,
+    subtitleOf: subtitleOf,
+    tablesFor: tablesFor,
+    figuresFor: figuresFor,
+    siblingsFor: siblingsFor,
+    refsFor: refsFor,
+    extractRefs: extractRefs,
     chunksBySection: chunksBySection,
     deriveKeywords: deriveKeywords
   };
