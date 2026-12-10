@@ -170,6 +170,14 @@
   function nativeApi() { return window.SpecNative || null; }
 
   /** 是否具备「原文 PDF 翻页」能力（只有 Android 外壳提供） */
+  /** 原件托管的站点根地址（可在「我的」里改，默认官方站点） */
+  function pdfBaseUrl() {
+    var saved = sit('specai.pdfBase');
+    var base = saved || 'https://chasewang.top/c-gis/';
+    if (base.charAt(base.length - 1) !== '/') base += '/';
+    return base;
+  }
+
   function pdfSupported() {
     var n = nativeApi();
     return !!(n && n.pdfLinks && n.pdfPageUrl && n.pdfPages);
@@ -823,10 +831,14 @@
         var doc = null;
         var all = SpecEngine.listDocs();
         for (var i2 = 0; i2 < all.length; i2++) if ((all[i2].key || String(all[i2].id)) === dlKey) { doc = all[i2]; break; }
-        if (!doc || !doc.pdfUrl) { toast(ui('noPdf')); return; }
+        if (!doc || !(doc.pdfParts || []).length) { toast(ui('noPdf')); return; }
         if (!pdfSupported() || !nativeApi().downloadPdf) { toast(ui('pdfOnlyApp')); return; }
         try {
-          nativeApi().downloadPdf(dlKey, doc.pdfUrl);
+          // 站点托管的相对路径 → 绝对地址（APK 的虚拟源站不能读这些文件）
+          // 站点优先；站点不可达时原生会自动回落到 Release 镜像
+          var base = pdfBaseUrl();
+          var urls = doc.pdfParts.map(function (p) { return base + p; }).join('\n');
+          nativeApi().downloadPdf(dlKey, urls, doc.pdfMirror || '');
           dlBtn.textContent = ui('pdfDownloading').replace('{p}', '0');
           toast(ui('pdfNeedNet'));
         } catch (err) { toast(String(err)); }
@@ -1490,7 +1502,7 @@
         (link
           ? '<button data-pdf-pick="' + esc(key) + '" class="on">' + esc(ui('pdfChange')) + '</button>' +
             '<button data-pdf-clear="' + esc(key) + '" data-pdf-id="' + d.id + '">' + esc(ui('pdfClear')) + '</button>'
-          : ((d.pdfUrl ? '<button data-pdf-dl="' + esc(key) + '" data-size="' + esc(d.pdfName || '') + '">' +
+          : (((d.pdfParts || []).length ? '<button data-pdf-dl="' + esc(key) + '" data-size="' + esc(d.pdfName || '') + '">' +
                 esc(ui('pdfDownload')) + '</button>' : '') +
              '<button data-pdf-pick="' + esc(key) + '">' + esc(ui('pdfPickFile')) + '</button>')) +
         '</div>' +
