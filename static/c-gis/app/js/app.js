@@ -170,6 +170,26 @@
   function nativeApi() { return window.SpecNative || null; }
 
   /** 是否具备「原文 PDF 翻页」能力（只有 Android 外壳提供） */
+  // GitHub 加速节点（国内网络直连 github.com 常被拦，这些节点可正常下载）
+  var PDF_PROXIES = ['https://gh-proxy.com/', 'https://ghfast.top/', 'https://ghproxy.net/'];
+
+  /**
+   * 下载候选：站点原件（若已发布）→ 加速节点 → 官方直连。
+   * 原生侧按顺序试，前一个失败自动换下一个。
+   */
+  function pdfDownloadCandidates(doc) {
+    var groups = [];
+    var base = pdfBaseUrl();
+    var segs = (doc.pdfParts || []).map(function (p) { return base + p; });
+    if (segs.length) groups.push(segs.join('\n'));   // 站点：多段拼成一个文件
+    var mirror = doc.pdfMirror || '';
+    if (mirror) {
+      for (var i = 0; i < PDF_PROXIES.length; i++) groups.push(PDF_PROXIES[i] + mirror);
+      groups.push(mirror);
+    }
+    return groups;
+  }
+
   /** 原件托管的站点根地址（可在「我的」里改，默认官方站点） */
   function pdfBaseUrl() {
     var saved = sit('specai.pdfBase');
@@ -835,10 +855,9 @@
         if (!pdfSupported() || !nativeApi().downloadPdf) { toast(ui('pdfOnlyApp')); return; }
         try {
           // 站点托管的相对路径 → 绝对地址（APK 的虚拟源站不能读这些文件）
-          // 站点优先；站点不可达时原生会自动回落到 Release 镜像
-          var base = pdfBaseUrl();
-          var urls = doc.pdfParts.map(function (p) { return base + p; }).join('\n');
-          nativeApi().downloadPdf(dlKey, urls, doc.pdfMirror || '');
+          var cands = pdfDownloadCandidates(doc);
+          if (!cands.length) { toast(ui('noPdf')); return; }
+          nativeApi().downloadPdf(dlKey, cands.join('\n\n'), '');
           dlBtn.textContent = ui('pdfDownloading').replace('{p}', '0');
           toast(ui('pdfNeedNet'));
         } catch (err) { toast(String(err)); }
