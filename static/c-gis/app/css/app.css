@@ -604,3 +604,23 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 3
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%);
   border-radius: 0 10px 10px 0;
 }
+/* ------------------------------------------------------------- 添加规范 */
+.import-progress { margin-top: 10px; }
+.import-progress .bar {
+  height: 6px; border-radius: 4px; background: var(--border); overflow: hidden;
+}
+.import-progress .bar i {
+  display: block; height: 100%; width: 2%; background: var(--accent); transition: width .2s ease;
+}
+.import-progress span { display: block; margin-top: 6px; }
+.user-docs { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.user-doc {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 9px 11px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border);
+}
+.user-doc b { flex: 1 1 100%; font-size: 13px; }
+.user-doc .small { flex: 1; }
+.user-doc .del {
+  flex: none; padding: 5px 10px; border-radius: 8px; font-size: 12px;
+  border: 1px solid var(--border); color: #b91c1c; background: transparent;
+}.chips .chip.user { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); font-weight: 600; }
