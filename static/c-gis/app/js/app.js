@@ -23,17 +23,12 @@
       share: '分享', fav: '收藏', favOn: '已收藏', favOff: '已取消收藏',
       cite: '引用', citeLabel: '标准引用', citeCopy: '复制引用', citeCopyPage: '引用（含页码）',
       tablesLabel: '相关表格', refsLabel: '引用到的条款', refsExternal: '本库未收录', refsMissing: '未找到',
-      figLabel: '相关插图', importTitle: '添加规范', semTitle: '语义检索', semOn: '已开启', semOff: '已关闭',
-      importBtn: '选择文件上传', importHint: '支持两种文件：① 有文字层的 PDF；② 桌面版 OCR 生成的 .ocr.txt 文本。解析后直接进本地知识库，检索/引用/收藏都和内置规范一样。扫描版 PDF（无文字层）请先在桌面版 OCR 出 txt 再传。',
-      importParsing: '解析中…', importDone: '已加入知识库', importFail: '无法解析：',
-      importScanned: '这是扫描版 PDF（没有文字层），请先用桌面版 OCR 后再上传',
-      importUserDocs: '我上传的规范',
-      importRemove: '移除', importConfirmRemove: '确定移除这本规范及其索引？',
+      figLabel: '相关插图', semTitle: '语义检索', semOn: '已开启', semOff: '已关闭',
       semIdle: '未加载', semLoading: '加载中…', semReady: '已就绪', semFailed: '不可用',
       semHint: '开启后可以用大白话提问（例如「柜子里防触电的东西要求」），能命中字面搜不到的条款。首次加载约 35 MB，之后离线可用。',
       semReadyToast: '语义检索已就绪',
       refParent: '（上级条款）', siblingsLabel: '其他规范里的同一章节', pageShort: '第{p}页',
-      chipTable: '表格', chipSibling: '其他规范', chipRef: '引用', chipMine: '我上传的',
+      chipTable: '表格', chipSibling: '其他规范', chipRef: '引用',
       favTitle: '收藏的条款', noFav: '还没有收藏。打开条款后点右上角 ☆ 收藏。',
       viewSourcePage: '查看原文第 {p} 页',
       pdfLink: '关联 PDF', pdfChange: '更换', pdfClear: '解除',
@@ -73,17 +68,12 @@
       share: 'Share', fav: 'Favourite', favOn: 'Saved', favOff: 'Removed',
       cite: 'Cite', citeLabel: 'Standard citation', citeCopy: 'Copy citation', citeCopyPage: 'Citation with page',
       tablesLabel: 'Related tables', refsLabel: 'References', refsExternal: 'not in library', refsMissing: 'not found',
-      figLabel: 'Figures', importTitle: 'Add a standard', semTitle: 'Semantic search', semOn: 'On', semOff: 'Off',
-      importBtn: 'Choose a file', importHint: 'Accepts ① a PDF with a text layer, or ② the .ocr.txt produced by the desktop OCR tool. Parsed locally; the result is searchable, citable and saveable just like the built-in standards.',
-      importParsing: 'Parsing…', importDone: 'Added to library', importFail: 'Cannot parse: ',
-      importScanned: 'This PDF is a scan (no text layer). Please OCR it on the desktop first.',
-      importUserDocs: 'My uploads',
-      importRemove: 'Remove', importConfirmRemove: 'Remove this standard and its index?',
+      figLabel: 'Figures', semTitle: 'Semantic search', semOn: 'On', semOff: 'Off',
       semIdle: 'not loaded', semLoading: 'loading…', semReady: 'ready', semFailed: 'unavailable',
       semHint: 'Ask in plain words and still find the clause. First load about 35 MB, then works offline.',
       semReadyToast: 'Semantic search ready',
       refParent: '(parent clause)', siblingsLabel: 'Same clause in other standards', pageShort: 'p. {p}',
-      chipTable: 'tables', chipSibling: 'other standards', chipRef: 'refs', chipMine: 'my upload',
+      chipTable: 'tables', chipSibling: 'other standards', chipRef: 'refs',
       favTitle: 'Saved clauses', noFav: 'Nothing saved yet. Open a clause and tap ☆.',
       viewSourcePage: 'View source page {p}',
       pdfLink: 'Link PDF', pdfChange: 'Change', pdfClear: 'Unlink',
@@ -123,17 +113,12 @@
       share: '공유', fav: '즐겨찾기', favOn: '저장됨', favOff: '해제됨',
       cite: '인용', citeLabel: '표준 인용', citeCopy: '인용 복사', citeCopyPage: '인용(페이지 포함)',
       tablesLabel: '관련 표', refsLabel: '참조 조항', refsExternal: '미수록', refsMissing: '찾을 수 없음',
-      figLabel: '관련 그림', importTitle: '규격 추가', semTitle: '의미 검색', semOn: '켜짐', semOff: '꺼짐',
-      importBtn: '파일 선택', importHint: '① 텍스트 레이어가 있는 PDF, 또는 ② 데스크톱 OCR이 만든 .ocr.txt 를 지원합니다. 로컬에서 파싱되어内置 규격과 동일하게 검색·인용·저장됩니다.',
-      importParsing: '파싱 중…', importDone: '지식베이스에 추가됨', importFail: '파싱 실패: ',
-      importScanned: '스캔본 PDF(텍스트 없음)입니다. 데스크톱에서 OCR 후 올려 주세요.',
-      importUserDocs: '내가 올린 규격',
-      importRemove: '삭제', importConfirmRemove: '이 규격과 색인을 삭제할까요?',
+      figLabel: '관련 그림', semTitle: '의미 검색', semOn: '켜짐', semOff: '꺼짐',
       semIdle: '미로드', semLoading: '불러오는 중…', semReady: '준비됨', semFailed: '사용 불가',
       semHint: '일상적인 말로 질문해도 관련 조항을 찾습니다. 첫 로드 약 35 MB, 이후 오프라인 사용 가능.',
       semReadyToast: '의미 검색 준비 완료',
       refParent: '(상위 조항)', siblingsLabel: '다른 규격의 같은 조항', pageShort: '{p}페이지',
-      chipTable: '표', chipSibling: '다른 규격', chipRef: '참조', chipMine: '내 업로드',
+      chipTable: '표', chipSibling: '다른 규격', chipRef: '참조',
       favTitle: '저장한 조항', noFav: '저장한 조항이 없습니다. 조항을 열고 오른쪽 위 ☆를 누르세요.',
       viewSourcePage: '원문 {p}페이지 보기',
       pdfLink: 'PDF 연결', pdfChange: '변경', pdfClear: '해제',
@@ -172,7 +157,6 @@
     pendingQuery: '',
     indexReady: false,
     readerScale: 1,
-    importing: false,
     semanticOn: true,
     favs: [],
     ready: false
@@ -413,8 +397,6 @@
       try { state.history = JSON.parse(savedHist) || []; } catch (e) { state.history = []; }
     }
     setReaderScale(parseFloat(sit('specai.readerScale') || '1'));
-    state.imported = [];
-    state._userSeq = 0;
     var savedSem = sit('specai.semantic');
     if (savedSem === '0') state.semanticOn = false;
     // ?sem=0 强制关闭（自动化测试用，避免每次都拉 35 MB 模型）
@@ -470,7 +452,6 @@
       renderMe();
       renderSemPanel();
       maybeLoadSemantic();
-      loadUserDocs();
       if (ok && state.pendingQuery) {
         var q = state.pendingQuery;
         state.pendingQuery = null;
@@ -509,7 +490,6 @@
     renderMe();
     renderPdfPanel();
     renderIosPanel();
-    renderImportPanel();
     renderSemPanel();
     bindEvents();
     renderHistory();
@@ -588,7 +568,7 @@
     var titles = document.querySelectorAll('.view-title');
     if (titles[0]) titles[0].textContent = ui('docs');
     if (titles[1]) titles[1].textContent = state.lang === 'zh' ? '我的' : (state.lang === 'en' ? 'Me' : '내 정보');
-    var panelKeys = { history: 'history', lang: 'lang', fav: 'favTitle', import: 'importTitle', sem: 'semTitle', reader: 'fontSize', stats: 'stats', pdf: 'pdfTitle', ios: 'iosTitle', install: 'install', about: 'about' };
+    var panelKeys = { history: 'history', lang: 'lang', fav: 'favTitle', sem: 'semTitle', reader: 'fontSize', stats: 'stats', pdf: 'pdfTitle', ios: 'iosTitle', install: 'install', about: 'about' };
     Object.keys(panelKeys).forEach(function (key) {
       var box = document.querySelector('[data-panel="' + key + '"] .panel-title');
       if (box) box.textContent = ui(panelKeys[key]);
@@ -716,22 +696,6 @@
       var b = e.target.closest('button[data-lang]');
       if (!b) return;
       setLang(b.getAttribute('data-lang'));
-    });
-
-    $('importBtn').addEventListener('click', function () { $('importFile').click(); });
-    $('ocrCfgBtn').addEventListener('click', function () {
-      showOcrCfg($('ocrCfg').hidden);
-    });
-    $('ocrSave').addEventListener('click', saveOcrCfg);
-    $('ocrTest').addEventListener('click', testOcrCfg);
-    $('importFile').addEventListener('change', function (e) {
-      var f = e.target.files && e.target.files[0];
-      e.target.value = '';
-      if (f) importFile(f);
-    });
-    $('userDocs').addEventListener('click', function (e) {
-      var del = e.target.closest('[data-udel]');
-      if (del) { removeUserDoc(parseInt(del.getAttribute('data-udel'), 10)); return; }
     });
 
     $('semSeg').addEventListener('click', function (e) {
@@ -1051,7 +1015,6 @@
     var loc = it.loc || '';
     var trans = it.translation || '';
     var chips = [];
-    if (it.from_user) chips.push('<span class="chip user">' + esc(ui('chipMine')) + '</span>');
     if (it.doc_status && it.doc_status.status !== 'current') {
       chips.push('<span class="chip warn">' + esc(it.doc_status.label) + '</span>');
     }
@@ -1194,174 +1157,6 @@
     $('tocWrap').hidden = true;
     $('docList').hidden = false;
     window.scrollTo(0, 0);
-  }
-
-  /* ------------------------------------------------------------ 添加规范（本机入库） */
-
-  function renderImportPanel() {
-    var hint = $('importHint');
-    if (!hint) return;
-    hint.textContent = ui('importHint');
-    var btn = $('importBtn');
-    if (btn) btn.textContent = ui('importBtn');
-
-    var box = $('userDocs');
-    if (!box) return;
-    var mine = state.imported || [];
-    if (!mine.length) { box.innerHTML = ''; return; }
-    box.innerHTML = '<div class="sec-label">' + esc(ui('importUserDocs')) + '</div>' +
-      mine.map(function (d) {
-        return '<div class="user-doc" data-udoc="' + d.id + '">' +
-          '<b>' + esc(d.title) + '</b>' +
-          '<span class="muted small">' + (d.page_count || 0) + ' ' + esc(ui('pages')) + ' · ' +
-          (d.chunk_count || 0) + ' ' + esc(ui('clauses')) + '</span>' +
-          '<button class="del" data-udel="' + d.id + '">' + esc(ui('importRemove')) + '</button>' +
-          '</div>';
-      }).join('');
-  }
-
-  function setImportProgress(pct, msg) {
-    var wrap = $('importProgress');
-    if (!wrap) return;
-    if (pct === null) { wrap.hidden = true; return; }
-    wrap.hidden = false;
-    $('importBar').style.width = Math.max(2, Math.min(100, pct)) + '%';
-    $('importMsg').textContent = msg || ui('importParsing');
-  }
-
-  async function importFile(file) {
-    if (!file) return;
-    if (state.importing) { toast('正在处理上一个文件，请稍候'); return; }
-    state.importing = true;
-    try { await doImport(file); } finally { state.importing = false; }
-  }
-
-  async function doImport(file) {
-    if (!window.SpecIngest || !window.SpecUserStore) { toast(ui('importFail') + ' not supported'); return; }
-    setImportProgress(1, ui('importParsing') + ' ' + file.name);
-    try {
-      var isTxt = /\.(txt|ocr\.txt)$/i.test(file.name);
-      var rec;
-      if (isTxt) {
-        var text = await file.text();
-        rec = await SpecIngest.ingestText(text, file.name, function (pct, msg) {
-          setImportProgress(pct, msg);
-        });
-      } else {
-        var buf = await file.arrayBuffer();
-        try {
-          rec = await SpecIngest.ingestPdf(buf, file.name, function (pct, msg) {
-            setImportProgress(pct, msg);
-          });
-        } catch (err) {
-          if (String((err && err.message) || '') !== 'SCANNED') throw err;
-          // 扫描件：走联网 OCR
-          if (!window.SpecOCR) throw err;
-          if (!SpecOCR.configured()) { showOcrCfg(true); throw new Error('NEED_OCR_CONFIG'); }
-          // 注意：pdf.js 会把传入的 ArrayBuffer 转移走（原缓冲区失效），
-          // 所以 OCR 这一路必须重新从文件读一份字节。
-          var ocrBuf = await file.arrayBuffer();
-          var pageCount = await SpecIngest.pdfPageCount(ocrBuf).catch(function () { return '?'; });
-          ocrBuf = await file.arrayBuffer();
-          var okGo = window.confirm(
-            '这是扫描版 PDF（没有文字层），需要用联网 OCR 识别。\n\n' +
-            '页数：' + pageCount + '\n' +
-            '将把每页图片发送到你配置的接口，识别结果只保存在本机。\n\n继续吗？');
-          if (!okGo) { setImportProgress(null); return; }
-          var tokenKey = 'ocr:' + file.name + ':' + file.size;
-          var ocrRes = await SpecOCR.ocrPdf(ocrBuf, tokenKey, function (pct, msg) {
-            setImportProgress(pct, msg);
-          });
-          if (!ocrRes.text || ocrRes.text.replace(/\f/g, '').trim().length < 30) {
-            throw new Error('OCR 没有返回可用文字');
-          }
-          rec = await SpecIngest.ingestText(ocrRes.text, file.name, function (pct, msg) {
-            setImportProgress(pct, msg);
-          });
-          rec.ocr = true;
-        }
-      }
-      // 存到 IndexedDB
-      var idx = (state._userSeq || 0) + 1;
-      var key = 'user-' + Date.now().toString(36);
-      rec.key = key;
-      rec.docIndex = idx;
-      rec.addedAt = new Date().toISOString();
-      rec.sizeBytes = file.size;
-      await SpecUserStore.put(rec);
-
-      var docId = SpecEngine.mergeUserDoc(rec);
-      state._userSeq = idx;
-      state.imported = (state.imported || []).concat([SpecEngine.getDoc(docId)]);
-      setImportProgress(100, ui('importDone'));
-      setTimeout(function () { setImportProgress(null); }, 900);
-      toast(ui('importDone') + '：' + rec.title);
-      renderDocs();
-      renderFilters();
-      renderImportPanel();
-      renderMe();
-      renderSemPanel();
-    } catch (e) {
-      setImportProgress(null);
-      var msg = String((e && e.message) || e);
-      window.__importErr = msg + ' | ' + String((e && e.stack) || '').slice(0, 300);
-      console.error('[ingest]', window.__importErr);
-      if (msg === 'NEED_OCR_CONFIG') toast('这是扫描件，请先在上方「OCR 设置」里填接口');
-      else if (msg === 'SCANNED') toast(ui('importScanned'));
-      else if (msg === 'EMPTY') toast(ui('importFail') + ' 未提取到文本');
-      else toast(ui('importFail') + msg.slice(0, 80));
-    }
-  }
-
-  async function removeUserDoc(docId) {
-    if (!window.confirm(ui('importConfirmRemove'))) return;
-    var doc = SpecEngine.getDoc(docId);
-    try {
-      if (doc && doc.key) await SpecUserStore.remove(doc.key);
-    } catch (e) { }
-    SpecEngine.removeUserDoc(docId);
-    state.imported = (state.imported || []).filter(function (d) { return d.id !== docId; });
-    renderDocs();
-    renderFilters();
-    renderImportPanel();
-    renderMe();
-  }
-
-  /* ------------------------------------------------------------ OCR 设置 */
-
-  function showOcrCfg(show) {
-    var box = $('ocrCfg');
-    if (!box) return;
-    box.hidden = !show;
-    if (!show) return;
-    var c = window.SpecOCR ? SpecOCR.getConfig() : { baseUrl: '', apiKey: '', model: '' };
-    $('ocrBase').value = c.baseUrl || '';
-    $('ocrKey').value = c.apiKey || '';
-    $('ocrModel').value = c.model || '';
-  }
-
-  function saveOcrCfg() {
-    if (!window.SpecOCR) return;
-    SpecOCR.setConfig({
-      baseUrl: $('ocrBase').value,
-      apiKey: $('ocrKey').value,
-      model: $('ocrModel').value
-    });
-    $('ocrMsg').textContent = SpecOCR.configured() ? '已保存' : '还缺字段';
-    renderImportPanel();
-  }
-
-  async function testOcrCfg() {
-    if (!window.SpecOCR) return;
-    saveOcrCfg();
-    $('ocrMsg').textContent = '测试中…';
-    try {
-      await SpecOCR.testConnection();
-      $('ocrMsg').textContent = '连接正常 ✓';
-    } catch (e) {
-      var m = String((e && e.message) || e);
-      $('ocrMsg').textContent = m === 'NO_CONFIG' ? '请先填写三项' : ('失败：' + m.slice(0, 60));
-    }
   }
 
   /* ------------------------------------------------------------ 收藏 */
@@ -1782,28 +1577,6 @@
     sit('specai.semantic', on ? '1' : '0');
     renderSemPanel();
     if (on) maybeLoadSemantic();
-  }
-
-  /** 启动时把 IndexedDB 里的用户规范合并进内存索引 */
-  function loadUserDocs() {
-    if (!window.SpecUserStore) return;
-    SpecUserStore.all().then(function (list) {
-      if (!list || !list.length) return;
-      list.sort(function (a, b) { return (a.docIndex || 0) - (b.docIndex || 0); });
-      var maxIdx = 0;
-      list.forEach(function (rec) {
-        var id = SpecEngine.mergeUserDoc(rec);
-        if (id) {
-          state.imported.push(SpecEngine.getDoc(id));
-          if ((rec.docIndex || 0) > maxIdx) maxIdx = rec.docIndex;
-        }
-      });
-      state._userSeq = maxIdx;
-      renderDocs();
-      renderFilters();
-      renderImportPanel();
-      renderMe();
-    }).catch(function () { });
   }
 
   function maybeLoadSemantic() {

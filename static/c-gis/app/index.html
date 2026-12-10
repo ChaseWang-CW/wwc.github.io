@@ -108,41 +108,6 @@
       <div id="favList" class="fav-list"></div>
     </div>
 
-    <div class="panel" data-panel="import">
-      <div class="panel-title">添加规范</div>
-      <p class="small muted" id="importHint">
-        支持：① 有文字层的 PDF；② <b>扫描版 PDF</b>（自动联网 OCR）；③ 桌面版生成的 <b>.ocr.txt</b>。
-        解析后直接进本地知识库，检索 / 引用 / 收藏与内置规范完全一样。
-      </p>
-      <p class="small">
-        <button class="link-btn" id="importBtn">选择文件上传</button>
-        <button class="link-btn" id="ocrCfgBtn">OCR 设置</button>
-      </p>
-      <div id="ocrCfg" class="ocr-cfg" hidden>
-        <p class="small muted">
-          扫描版 PDF 需要联网 OCR。填任意「OpenAI 兼容」的视觉模型接口即可
-          （如通义千问 compatible-mode、智谱、OpenAI）。只有点 OCR 时才联网，只发送页面图片。
-        </p>
-        <label class="fld"><span>接口地址</span>
-          <input id="ocrBase" type="url" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" autocomplete="off"></label>
-        <label class="fld"><span>API Key</span>
-          <input id="ocrKey" type="password" placeholder="sk-…" autocomplete="off"></label>
-        <label class="fld"><span>模型</span>
-          <input id="ocrModel" type="text" placeholder="qwen-vl-max" autocomplete="off"></label>
-        <p class="small">
-          <button class="link-btn" id="ocrSave">保存</button>
-          <button class="link-btn" id="ocrTest">测试连接</button>
-          <span id="ocrMsg" class="muted small"></span>
-        </p>
-      </div>
-      <div id="importProgress" class="import-progress" hidden>
-        <div class="bar"><i id="importBar"></i></div>
-        <span id="importMsg" class="small muted"></span>
-      </div>
-      <div id="userDocs" class="user-docs"></div>
-      <input type="file" id="importFile" accept="application/pdf,.pdf,text/plain,.txt" hidden>
-    </div>
-
     <div class="panel" data-panel="sem">
       <div class="panel-title">语义检索</div>
       <div class="seg" id="semSeg">
@@ -288,9 +253,6 @@
 <script src="js/i18n.js"></script>
 <script src="js/cite.js"></script>
 <script src="js/engine.js"></script>
-<script src="js/ingest.js"></script>
-<script src="js/ocr.js"></script>
-<script src="js/userstore.js"></script>
 <script src="js/semantic.js"></script>
 <script src="js/app.js"></script>
 </body>

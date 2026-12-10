@@ -30,11 +30,8 @@
     figures: [],           // 插图元数据（图片本体暂不随包）
     n: 0,
     avgdl: 1,
-    extras: false,         // 质量增强（缩写归一 / 排版归一）：默认关，测试时可与桌面版严格对齐
-    userDocIds: []         // 用户自己上传的规范（doc_id 从 USER_DOC_BASE 起）
+    extras: false          // 质量增强（缩写归一 / 排版归一）：默认关，测试时可与桌面版严格对齐
   };
-
-  var USER_DOC_BASE = 900000;   // 用户文档 id 偏移，避免与内置库撞号
 
   var STATUS_LABEL = {
     current: ['现行', 'Current', '현행'],
@@ -82,106 +79,6 @@
     ordered.sort(function (a, b) { return a.id - b.id; });
     state.ordered = ordered;
     state.docs.forEach(function (d) { state.docById.set(d.id, d); });
-  }
-
-  /**
-   * 合并一份用户上传的规范：条款、倒排表、文档信息一起进内存。
-   * 索引里存的是「文档内序号」，这里换算成全局 chunk_id。
-   */
-  function mergeUserDoc(rec) {
-    if (!rec || !rec.chunks || !rec.chunks.length) return 0;
-    var docId = USER_DOC_BASE + (rec.docIndex || 1);
-    if (state.docById.has(docId)) return 0;
-
-    var chunkIds = [];
-    var nextId = state._userChunkSeq || 0;
-    for (var i = 0; i < rec.chunks.length; i++) {
-      var c = rec.chunks[i];
-      var id = nextId++;
-      chunkIds.push(id);
-      var row = {
-        id: id, docId: docId, seq: c.seq || i,
-        chapter: c.chapter || '', sec: c.section_no || '', heading: c.heading || '',
-        ps: c.page_start || 0, pe: c.page_end || 0,
-        dl: c.dl || SpecText.tokenize(c.text || '').length,
-        text: c.text || '', zh: c.text_zh || '', ko: c.text_ko || ''
-      };
-      state.byId.set(id, row);
-      state.ordered.push(row);
-    }
-    state._userChunkSeq = nextId;
-
-    var postings = rec.postings || {};
-    Object.keys(postings).forEach(function (tok) {
-      var src = postings[tok];
-      var dst = state.postings[tok];
-      if (!dst) { dst = []; state.postings[tok] = dst; }
-      var before = dst.length / 2;
-      for (var k = 0; k < src.length; k += 2) {
-        dst.push(chunkIds[src[k]], src[k + 1]);
-      }
-      var added = dst.length / 2 - before;
-      state.vocab[tok] = (state.vocab[tok] || 0) + added;
-    });
-
-    var doc = {
-      id: docId,
-      key: rec.key,
-      title: rec.title,
-      code: rec.code || '',
-      edition: rec.edition || '',
-      issued: rec.issued || '',
-      page_count: rec.pageCount || 0,
-      chunk_count: rec.chunks.length,
-      char_count: rec.chunks.reduce(function (a, c) { return a + (c.text || '').length; }, 0),
-      status: 'current',
-      subtitle: '', subtitle_zh: '',
-      userAdded: true,
-      pdfParts: [], pdfMirror: ''
-    };
-    state.docs.push(doc);
-    state.docById.set(docId, doc);
-    state.userDocIds.push(docId);
-
-    // 全局统计更新（BM25 用 n 与 avgdl）
-    state.n = state.ordered.length;
-    var total = 0;
-    for (var m = 0; m < state.ordered.length; m++) total += state.ordered[m].dl || 0;
-    state.avgdl = state.ordered.length ? total / state.ordered.length : 1;
-    state._secIndex = null;
-    return docId;
-  }
-
-  /** 移除用户文档（内存侧） */
-  function removeUserDoc(docId) {
-    if (state.userDocIds.indexOf(docId) < 0) return false;
-    var ids = new Set();
-    state.ordered = state.ordered.filter(function (r) {
-      if (r.docId === docId) { ids.add(r.id); return false; }
-      return true;
-    });
-    ids.forEach(function (id) { state.byId.delete(id); });
-    state.docs = state.docs.filter(function (d) { return d.id !== docId; });
-    state.docById.delete(docId);
-    state.userDocIds = state.userDocIds.filter(function (x) { return x !== docId; });
-    // 倒排表重建（用户文档量小，直接扫一遍更快也更稳）
-    state.postings = {};
-    state.vocab = {};
-    for (var i = 0; i < state.ordered.length; i++) {
-      var row = state.ordered[i];
-      var toks = SpecText.tokenize(row.text || '');
-      var seen = new Map();
-      for (var j = 0; j < toks.length; j++) seen.set(toks[j], (seen.get(toks[j]) || 0) + 1);
-      seen.forEach(function (c, tok) {
-        var arr = state.postings[tok];
-        if (!arr) { arr = []; state.postings[tok] = arr; }
-        arr.push(row.id, c);
-        state.vocab[tok] = (state.vocab[tok] || 0) + 1;
-      });
-    }
-    state.n = state.ordered.length;
-    state._secIndex = null;
-    return true;
   }
 
   /** 索引（3.7 MB）可以晚于界面加载：界面先用 chunks，索引到了再置入 */
@@ -331,7 +228,6 @@
       }
     }
     if (!scores.size) return [];
-
 
     scores.forEach(function (sc, cid) {
       var set = matched.get(cid);
@@ -692,51 +588,6 @@
     }
   }
 
-  /**
-   * 给「我上传的规范」留一个位置。
-   * 不能只从 hits 里挑：候选池只保留前 40~48 条，上传件往往排在后面，
-   * 所以这里直接对用户文档的块单独打分（数量很小，扫一遍即可）。
-   */
-  function reserveUserHit(items, hits, topk, keywords, zhText, lang) {
-    if (!state.userDocIds.length) return items;
-    var hasUser = false;
-    for (var i = 0; i < items.length; i++) {
-      if (items[i].doc_id >= USER_DOC_BASE) { hasUser = true; break; }
-    }
-    if (hasUser) return items;
-
-    var tokens = SpecText.tokenize(zhText || '');
-    var wanted = new Set(tokens.filter(function (x) { return x; }));
-    if (!wanted.size) return items;
-
-    var best = null;
-    for (var u = 0; u < state.ordered.length; u++) {
-      var row = state.ordered[u];
-      if (row.docId < USER_DOC_BASE) continue;
-      var toks = SpecText.tokenize(row.text || '');
-      var hit = 0, tf = 0;
-      for (var k = 0; k < toks.length; k++) {
-        if (wanted.has(toks[k])) { tf++; }
-      }
-      var uniq = new Set(toks.filter(function (x) { return wanted.has(x); }));
-      hit = uniq.size;
-      if (!hit) continue;
-      var sc = hit * 100 + tf;               // 命中不同词数优先，其次总频次
-      if (!best || sc > best.sc) best = { sc: sc, row: row, hit: hit };
-    }
-    if (!best) return items;
-    var item = toItem(best.row, best.sc, items.length + 1, keywords, zhText, lang);
-    item.from_user = true;
-    var limit = topk > 0 ? topk : (items.length + 1);
-    if (items.length < limit) {
-      items.push(item);
-    } else if (items.length) {
-      items[items.length - 1] = item;
-    }
-    return items;
-  }
-
-
   function toItem(row, score, n, keywords, zhText, lang) {
     var chapter = row.chapter || '';
     var sectionNo = row.sec || '';
@@ -798,8 +649,7 @@
       tables: tablesFor(row.docId, ps, pe),
       figures: figuresFor(row.docId, ps, pe),
       siblings: siblingsFor(row, 3),
-      refs: refsFor(row, 6),
-      from_user: row.docId >= USER_DOC_BASE
+      refs: refsFor(row, 6)
     };
   }
 
@@ -1045,10 +895,6 @@
     }
 
     var items = dedupe(hits, topk, keywords, bq.text, lang);
-
-    // 自上传的规范保留名额：用户刚导入的标准，命中时至少要露一条，
-    // 否则会被「内置 7 本」淹没（实测同一问句内置分 66、上传件只有 4）。
-    items = reserveUserHit(items, hits, topk, keywords, bq.text, lang);
     var srcLang = '';
     if (items.length) srcLang = SpecText.detectLang(items[0].full_text || '');
 
@@ -1153,21 +999,6 @@
     siblingsFor: siblingsFor,
     refsFor: refsFor,
     extractRefs: extractRefs,
-    mergeUserDoc: mergeUserDoc,
-    debugToken: function (tok) {
-      var arr = state.postings[tok] || [];
-      var ids = [];
-      for (var i = 0; i < arr.length && ids.length < 8; i += 2) ids.push(arr[i]);
-      return {
-        df: state.vocab[tok] || 0,
-        postings: arr.length / 2,
-        firstIds: ids,
-        n: state.n,
-        userDocs: state.userDocIds.slice()
-      };
-    },
-    removeUserDoc: removeUserDoc,
-    userDocBase: USER_DOC_BASE,
     chunksBySection: chunksBySection,
     deriveKeywords: deriveKeywords
   };
