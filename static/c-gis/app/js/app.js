@@ -33,9 +33,10 @@
       viewSourcePage: '查看原文第 {p} 页',
       pdfLink: '关联 PDF', pdfChange: '更换', pdfClear: '解除',
       pdfLinked: '已关联', pdfCancel: '已取消', noPdf: '这本规范还没有关联 PDF',
-      pdfHint: '关联手机里的规范 PDF 后，条款页可以直接翻到原文那一页。PDF 体积大，不随安装包分发，需要你把桌面版 standard library 里的 PDF 放到手机上一次。',
+      pdfHint: '点「下载原件」即可把该标准的 PDF 存到手机（需要联网，约 25–125 MB/本），下载后完全离线；也可以「选文件」用手机里已有的 PDF。',
       pdfMismatch: '页数与规范不一致', pdfOnlyApp: '（原文翻页需在 Android app 内使用）',
       pdfPrev: '‹ 上一页', pdfNext: '下一页 ›',
+      pdfDownload: '下载原件', pdfPickFile: '选文件', pdfDownloading: '下载 {p}%', pdfNeedNet: '下载原件需要联网（约 25–125 MB/本），下载后离线可用',
       indexLoading: '正在加载检索索引，请稍候…',
       indexReady: '检索索引已就绪',
       authorRole: '作者 · 设计与开发',
@@ -77,9 +78,10 @@
       viewSourcePage: 'View source page {p}',
       pdfLink: 'Link PDF', pdfChange: 'Change', pdfClear: 'Unlink',
       pdfLinked: 'Linked', pdfCancel: 'Cancelled', noPdf: 'No PDF linked for this standard',
-      pdfHint: 'Link the standard PDF stored on your phone, then any clause can jump straight to its source page. PDFs are too large to bundle, so they are not shipped with the app.',
+      pdfHint: 'Tap "Download PDF" to save that standard to your phone (network required, 25–125 MB each); afterwards it works offline. Or "Pick file" to use a PDF you already have.',
       pdfMismatch: 'page count differs', pdfOnlyApp: '(source-page view requires the Android app)',
       pdfPrev: '‹ Prev page', pdfNext: 'Next page ›',
+      pdfDownload: 'Download PDF', pdfPickFile: 'Pick file', pdfDownloading: '{p}%', pdfNeedNet: 'Downloading the original PDF needs network (25–125 MB each); offline afterwards.',
       indexLoading: 'Loading the search index, one moment…',
       indexReady: 'Search index ready',
       authorRole: 'Author · design & development',
@@ -121,9 +123,10 @@
       viewSourcePage: '원문 {p}페이지 보기',
       pdfLink: 'PDF 연결', pdfChange: '변경', pdfClear: '해제',
       pdfLinked: '연결됨', pdfCancel: '취소됨', noPdf: '이 규격에는 PDF가 연결되어 있지 않습니다',
-      pdfHint: '휴대폰에 있는 규격 PDF를 연결하면 조항에서 바로 원문 페이지를 볼 수 있습니다. PDF는 용량이 커서 앱에 포함되지 않습니다.',
+      pdfHint: '「원문 다운로드」를 누르면 해당 규격을 휴대폰에 저장합니다(네트워크 필요, 권당 25–125 MB). 이후 오프라인 사용 가능하며, 「파일 선택」으로 이미 가진 PDF를 쓸 수도 있습니다.',
       pdfMismatch: '페이지 수가 다름', pdfOnlyApp: '(원문 보기는 Android 앱에서만 지원)',
       pdfPrev: '‹ 이전 페이지', pdfNext: '다음 페이지 ›',
+      pdfDownload: '원문 다운로드', pdfPickFile: '파일 선택', pdfDownloading: '{p}%', pdfNeedNet: '원문 다운로드는 네트워크가 필요합니다(권당 25–125 MB). 이후 오프라인 사용.',
       indexLoading: '검색 색인을 불러오는 중입니다…',
       indexReady: '검색 색인 준비 완료',
       authorRole: '저자 · 설계 및 개발',
@@ -814,6 +817,21 @@
         try { nativeApi().pickPdf(key); } catch (err) { toast(String(err)); }
         return;
       }
+      var dlBtn = e.target.closest('[data-pdf-dl]');
+      if (dlBtn) {
+        var dlKey = dlBtn.getAttribute('data-pdf-dl');
+        var doc = null;
+        var all = SpecEngine.listDocs();
+        for (var i2 = 0; i2 < all.length; i2++) if ((all[i2].key || String(all[i2].id)) === dlKey) { doc = all[i2]; break; }
+        if (!doc || !doc.pdfUrl) { toast(ui('noPdf')); return; }
+        if (!pdfSupported() || !nativeApi().downloadPdf) { toast(ui('pdfOnlyApp')); return; }
+        try {
+          nativeApi().downloadPdf(dlKey, doc.pdfUrl);
+          dlBtn.textContent = ui('pdfDownloading').replace('{p}', '0');
+          toast(ui('pdfNeedNet'));
+        } catch (err) { toast(String(err)); }
+        return;
+      }
       if (clear) {
         var k2 = clear.getAttribute('data-pdf-clear');
         var legacyId = clear.getAttribute('data-pdf-id');
@@ -1472,7 +1490,9 @@
         (link
           ? '<button data-pdf-pick="' + esc(key) + '" class="on">' + esc(ui('pdfChange')) + '</button>' +
             '<button data-pdf-clear="' + esc(key) + '" data-pdf-id="' + d.id + '">' + esc(ui('pdfClear')) + '</button>'
-          : '<button data-pdf-pick="' + esc(key) + '">' + esc(ui('pdfLink')) + '</button>') +
+          : ((d.pdfUrl ? '<button data-pdf-dl="' + esc(key) + '" data-size="' + esc(d.pdfName || '') + '">' +
+                esc(ui('pdfDownload')) + '</button>' : '') +
+             '<button data-pdf-pick="' + esc(key) + '">' + esc(ui('pdfPickFile')) + '</button>')) +
         '</div>' +
         '</div>';
     }).join('');
@@ -1612,6 +1632,10 @@
 
   // 供原生回传「PDF 关联结果」
   window.SpecPdf = {
+    onProgress: function (docKey, pct) {
+      var btn = document.querySelector('[data-pdf-dl="' + docKey + '"]');
+      if (btn) btn.textContent = ui('pdfDownloading').replace('{p}', String(pct));
+    },
     onLinked: function (docKey, ok, pages, name, message) {
       refreshPdfLinks();
       renderPdfPanel();

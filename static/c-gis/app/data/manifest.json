@@ -1,8 +1,8 @@
 {
  "app": "C-GIS规范检索助手",
- "version": "2.5.2",
+ "version": "2.6.1",
  "kind": "specai-mobile",
- "built": "2026-12-09 23:22:32",
+ "built": "2026-12-10 09:57:17",
  "docs": [
   {
    "id": 53,
@@ -21,7 +21,9 @@
    "status_note": "",
    "subtitle": "Common specifications for alternating current switchgear and controlgear",
    "subtitle_zh": "交流开关设备和控制设备 通用技术要求",
-   "key": "iec-62271-1-edition-2-1-2021-10-0d60a9"
+   "key": "iec-62271-1-edition-2-1-2021-10-0d60a9",
+   "pdfUrl": "https://github.com/ChaseWang-CW/wwc.github.io/releases/download/pdf-v1/IEC-62271-1-Ed2.1-2021.pdf",
+   "pdfName": "IEC-62271-1-Ed2.1-2021.pdf"
   },
   {
    "id": 54,
@@ -40,7 +42,9 @@
    "status_note": "",
    "subtitle": "Alternating-current circuit-breakers",
    "subtitle_zh": "交流断路器",
-   "key": "iec-62271-100-edition-3-1-2024-06-6fe60b"
+   "key": "iec-62271-100-edition-3-1-2024-06-6fe60b",
+   "pdfUrl": "https://github.com/ChaseWang-CW/wwc.github.io/releases/download/pdf-v1/IEC-62271-100-Ed3.1-2024.pdf",
+   "pdfName": "IEC-62271-100-Ed3.1-2024.pdf"
   },
   {
    "id": 56,
@@ -59,7 +63,9 @@
    "status_note": "",
    "subtitle": "AC metal-enclosed switchgear and controlgear for rated voltages above 1 kV and up to and including 52 kV",
    "subtitle_zh": "交流金属封闭开关设备和控制设备（1kV 以上至 52kV）",
-   "key": "iec-62271-200-edition-3-1-2024-06-5fb044"
+   "key": "iec-62271-200-edition-3-1-2024-06-5fb044",
+   "pdfUrl": "https://github.com/ChaseWang-CW/wwc.github.io/releases/download/pdf-v1/IEC-62271-200-Ed3.1-2024.pdf",
+   "pdfName": "IEC-62271-200-Ed3.1-2024.pdf"
   },
   {
    "id": 59,
@@ -78,7 +84,9 @@
    "status_note": "",
    "subtitle": "Alternating current disconnectors and earthing switches",
    "subtitle_zh": "交流隔离开关和接地开关",
-   "key": "iec-62271-102-edition-2-1-2022-04-a9b413"
+   "key": "iec-62271-102-edition-2-1-2022-04-a9b413",
+   "pdfUrl": "https://github.com/ChaseWang-CW/wwc.github.io/releases/download/pdf-v1/IEC-62271-102-Ed2.1-2022.pdf",
+   "pdfName": "IEC-62271-102-Ed2.1-2022.pdf"
   },
   {
    "id": 61,
@@ -97,7 +105,9 @@
    "status_note": "",
    "subtitle": "Alternating current switches for rated voltages above 1 kV up to and including 52 kV",
    "subtitle_zh": "额定电压 1kV 以上至 52kV 的交流开关",
-   "key": "iec-62271-103-2021-4aef99"
+   "key": "iec-62271-103-2021-4aef99",
+   "pdfUrl": "https://github.com/ChaseWang-CW/wwc.github.io/releases/download/pdf-v1/IEC-62271-103-2021.pdf",
+   "pdfName": "IEC-62271-103-2021.pdf"
   },
   {
    "id": 62,
@@ -116,7 +126,9 @@
    "status_note": "",
    "subtitle": "Alternating current switch-fuse combinations for rated voltages above 1 kV up to and including 52 kV",
    "subtitle_zh": "交流开关-熔断器组合电器（1kV 以上至 52kV）",
-   "key": "iec-62271-105-2021-7c2d4c"
+   "key": "iec-62271-105-2021-7c2d4c",
+   "pdfUrl": "https://github.com/ChaseWang-CW/wwc.github.io/releases/download/pdf-v1/IEC-62271-105-2021.pdf",
+   "pdfName": "IEC-62271-105-2021.pdf"
   },
   {
    "id": 63,
@@ -135,7 +147,9 @@
    "status_note": "",
    "subtitle": "AC solid-insulation enclosed switchgear and controlgear for rated voltages above 1 kV and up to and including 52 kV",
    "subtitle_zh": "交流固体绝缘封闭开关设备和控制设备（1kV 以上至 52kV）",
-   "key": "iec-62271-201-2026-24d810"
+   "key": "iec-62271-201-2026-24d810",
+   "pdfUrl": "https://github.com/ChaseWang-CW/wwc.github.io/releases/download/pdf-v1/IEC-62271-201-2026.pdf",
+   "pdfName": "IEC-62271-201-2026.pdf"
   }
  ],
  "n": 1730,
