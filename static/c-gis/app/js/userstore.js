@@ -7,7 +7,7 @@
   'use strict';
 
   var DB_NAME = 'specai';
-  var DB_VER = 1;
+  var DB_VER = 2;   // 必须与 ocr.js 保持一致：同一数据库只能有一个版本号
   var STORE = 'userdocs';
 
   var _db = null;
@@ -21,6 +21,12 @@
         if (!db.objectStoreNames.contains(STORE)) {
           db.createObjectStore(STORE, { keyPath: 'key' });
         }
+        if (!db.objectStoreNames.contains('ocrpages')) {
+          db.createObjectStore('ocrpages', { keyPath: 'k' });
+        }
+      };
+      req.onblocked = function () {
+        console.warn('[store] IndexedDB 升级被其它连接阻塞');
       };
       req.onsuccess = function () { _db = req.result; resolve(_db); };
       req.onerror = function () { reject(req.error); };

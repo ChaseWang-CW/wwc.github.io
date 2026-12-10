@@ -116,11 +116,22 @@
     var thresh = Math.max(3, Math.round(pages.length * 0.5));
     var noise = new Set();
     counter.forEach(function (c, k) { if (c >= thresh) noise.add(k); });
+
+    // 安全阀：如果去掉的行超过一半，说明「重复行」其实是正文
+    // （例如 OCR 每页返回高度相似的文本），这时宁可不删。
+    var before = 0;
+    for (var q = 0; q < pages.length; q++) before += pages[q].lines.length;
+    var after = 0;
+    var trial = [];
     for (var p = 0; p < pages.length; p++) {
-      pages[p].lines = pages[p].lines.filter(function (s) {
-        return !noise.has(noiseKey(s));
-      });
+      var keep = pages[p].lines.filter(function (s) { return !noise.has(noiseKey(s)); });
+      trial.push(keep);
+      after += keep.length;
     }
+    if (before > 0 && after < before * 0.5) {
+      return 0;   // 放弃这次去噪
+    }
+    for (var r2 = 0; r2 < pages.length; r2++) pages[r2].lines = trial[r2];
     return noise.size;
   }
 
@@ -354,8 +365,18 @@
     };
   }
 
+  /** 只读页数，用于「将 OCR N 页」确认框 */
+  async function pdfPageCount(arrayBuffer) {
+    var lib = await loadPdfjs();
+    var doc = await lib.getDocument({ data: arrayBuffer }).promise;
+    var n = doc.numPages;
+    try { doc.destroy(); } catch (e) { }
+    return n;
+  }
+
   root.SpecIngest = {
     ingestPdf: ingestPdf,
+    pdfPageCount: pdfPageCount,
     ingestText: ingestText,
     readOcrText: readOcrText,
     // 供测试

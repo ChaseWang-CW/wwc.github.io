@@ -172,6 +172,7 @@
     pendingQuery: '',
     indexReady: false,
     readerScale: 1,
+    importing: false,
     semanticOn: true,
     favs: [],
     ready: false
@@ -718,6 +719,11 @@
     });
 
     $('importBtn').addEventListener('click', function () { $('importFile').click(); });
+    $('ocrCfgBtn').addEventListener('click', function () {
+      showOcrCfg($('ocrCfg').hidden);
+    });
+    $('ocrSave').addEventListener('click', saveOcrCfg);
+    $('ocrTest').addEventListener('click', testOcrCfg);
     $('importFile').addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
       e.target.value = '';
@@ -1225,6 +1231,12 @@
 
   async function importFile(file) {
     if (!file) return;
+    if (state.importing) { toast('正在处理上一个文件，请稍候'); return; }
+    state.importing = true;
+    try { await doImport(file); } finally { state.importing = false; }
+  }
+
+  async function doImport(file) {
     if (!window.SpecIngest || !window.SpecUserStore) { toast(ui('importFail') + ' not supported'); return; }
     setImportProgress(1, ui('importParsing') + ' ' + file.name);
     try {
@@ -1237,9 +1249,37 @@
         });
       } else {
         var buf = await file.arrayBuffer();
-        rec = await SpecIngest.ingestPdf(buf, file.name, function (pct, msg) {
-          setImportProgress(pct, msg);
-        });
+        try {
+          rec = await SpecIngest.ingestPdf(buf, file.name, function (pct, msg) {
+            setImportProgress(pct, msg);
+          });
+        } catch (err) {
+          if (String((err && err.message) || '') !== 'SCANNED') throw err;
+          // 扫描件：走联网 OCR
+          if (!window.SpecOCR) throw err;
+          if (!SpecOCR.configured()) { showOcrCfg(true); throw new Error('NEED_OCR_CONFIG'); }
+          // 注意：pdf.js 会把传入的 ArrayBuffer 转移走（原缓冲区失效），
+          // 所以 OCR 这一路必须重新从文件读一份字节。
+          var ocrBuf = await file.arrayBuffer();
+          var pageCount = await SpecIngest.pdfPageCount(ocrBuf).catch(function () { return '?'; });
+          ocrBuf = await file.arrayBuffer();
+          var okGo = window.confirm(
+            '这是扫描版 PDF（没有文字层），需要用联网 OCR 识别。\n\n' +
+            '页数：' + pageCount + '\n' +
+            '将把每页图片发送到你配置的接口，识别结果只保存在本机。\n\n继续吗？');
+          if (!okGo) { setImportProgress(null); return; }
+          var tokenKey = 'ocr:' + file.name + ':' + file.size;
+          var ocrRes = await SpecOCR.ocrPdf(ocrBuf, tokenKey, function (pct, msg) {
+            setImportProgress(pct, msg);
+          });
+          if (!ocrRes.text || ocrRes.text.replace(/\f/g, '').trim().length < 30) {
+            throw new Error('OCR 没有返回可用文字');
+          }
+          rec = await SpecIngest.ingestText(ocrRes.text, file.name, function (pct, msg) {
+            setImportProgress(pct, msg);
+          });
+          rec.ocr = true;
+        }
       }
       // 存到 IndexedDB
       var idx = (state._userSeq || 0) + 1;
@@ -1266,7 +1306,8 @@
       var msg = String((e && e.message) || e);
       window.__importErr = msg + ' | ' + String((e && e.stack) || '').slice(0, 300);
       console.error('[ingest]', window.__importErr);
-      if (msg === 'SCANNED') toast(ui('importScanned'));
+      if (msg === 'NEED_OCR_CONFIG') toast('这是扫描件，请先在上方「OCR 设置」里填接口');
+      else if (msg === 'SCANNED') toast(ui('importScanned'));
       else if (msg === 'EMPTY') toast(ui('importFail') + ' 未提取到文本');
       else toast(ui('importFail') + msg.slice(0, 80));
     }
@@ -1284,6 +1325,43 @@
     renderFilters();
     renderImportPanel();
     renderMe();
+  }
+
+  /* ------------------------------------------------------------ OCR 设置 */
+
+  function showOcrCfg(show) {
+    var box = $('ocrCfg');
+    if (!box) return;
+    box.hidden = !show;
+    if (!show) return;
+    var c = window.SpecOCR ? SpecOCR.getConfig() : { baseUrl: '', apiKey: '', model: '' };
+    $('ocrBase').value = c.baseUrl || '';
+    $('ocrKey').value = c.apiKey || '';
+    $('ocrModel').value = c.model || '';
+  }
+
+  function saveOcrCfg() {
+    if (!window.SpecOCR) return;
+    SpecOCR.setConfig({
+      baseUrl: $('ocrBase').value,
+      apiKey: $('ocrKey').value,
+      model: $('ocrModel').value
+    });
+    $('ocrMsg').textContent = SpecOCR.configured() ? '已保存' : '还缺字段';
+    renderImportPanel();
+  }
+
+  async function testOcrCfg() {
+    if (!window.SpecOCR) return;
+    saveOcrCfg();
+    $('ocrMsg').textContent = '测试中…';
+    try {
+      await SpecOCR.testConnection();
+      $('ocrMsg').textContent = '连接正常 ✓';
+    } catch (e) {
+      var m = String((e && e.message) || e);
+      $('ocrMsg').textContent = m === 'NO_CONFIG' ? '请先填写三项' : ('失败：' + m.slice(0, 60));
+    }
   }
 
   /* ------------------------------------------------------------ 收藏 */
