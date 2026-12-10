@@ -38,6 +38,8 @@
       pdfPrev: '‹ 上一页', pdfNext: '下一页 ›',
       indexLoading: '正在加载检索索引，请稍候…',
       indexReady: '检索索引已就绪',
+      authorRole: '作者 · 设计与开发',
+      signature: '「把标准读薄，把现场做稳。」',
       fontSize: '正文字号',
       sameSection: '同一条款的其他片段',
       updateBtn: '检查更新', updateNew: '发现新版本，点此刷新', updateLatest: '已是最新版本', updateOffline: '离线版无需检查更新',
@@ -80,6 +82,8 @@
       pdfPrev: '‹ Prev page', pdfNext: 'Next page ›',
       indexLoading: 'Loading the search index, one moment…',
       indexReady: 'Search index ready',
+      authorRole: 'Author · design & development',
+      signature: '“Read the standard, build it right.”',
       fontSize: 'Text size',
       sameSection: 'Other parts of this clause',
       updateBtn: 'Check for updates', updateNew: 'New version available — tap to refresh', updateLatest: 'You are up to date', updateOffline: 'Offline build — no update check',
@@ -122,6 +126,8 @@
       pdfPrev: '‹ 이전 페이지', pdfNext: '다음 페이지 ›',
       indexLoading: '검색 색인을 불러오는 중입니다…',
       indexReady: '검색 색인 준비 완료',
+      authorRole: '저자 · 설계 및 개발',
+      signature: '“표준은 얇게, 현장은 단단하게.”',
       fontSize: '본문 글자 크기',
       sameSection: '같은 조항의 다른 부분',
       updateBtn: '업데이트 확인', updateNew: '새 버전이 있습니다 — 눌러서 새로고침', updateLatest: '최신 버전입니다', updateOffline: '오프라인 빌드 — 업데이트 확인 불필요',
@@ -540,6 +546,10 @@
     if (tip) {
       tip.textContent = pdfSupported() ? ui('installTip') : (ui('installTip') + ' ' + ui('pdfOnlyApp'));
     }
+    var roleEl = $('authorRole');
+    if (roleEl) roleEl.textContent = ui('authorRole');
+    var sigEl = $('signature');
+    if (sigEl) sigEl.textContent = ui('signature');
     var tocBack = $('tocBack');
     if (tocBack) tocBack.textContent = ui('tocBack');
   }

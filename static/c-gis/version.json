@@ -1,11 +1,13 @@
 {
  "app": "C-GIS规范检索",
+ "author": "Chase Wang",
+ "signature": "把标准读薄，把现场做稳。",
  "version": "2.5.2",
  "built": "2026-12-09 23:22:32",
  "apk": "C-GIS-StandardsFinder.apk",
- "mirror": "https://github.com/ChaseWang-CW/wwc.github.io/releases/download/v2.5.2-20261209/C-GIS-StandardsFinder-2.5.2.apk",
+ "mirror": "https://github.com/ChaseWang-CW/wwc.github.io/releases/download/v2.5.2-20261210/C-GIS-StandardsFinder-2.5.2.apk",
  "apkSize": 32962447,
- "sha256": "6356d593e89ff08d7eaf6a637ecb37c4396520976cd1ff34bd8bac8ed49c8822",
+ "sha256": "ce276f636b95af71f1850e95bbbd98e45144d546987c035dd893795248f5a47f",
  "web": "app/",
  "docs": 7,
  "chunks": 1730
