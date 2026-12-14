@@ -48,7 +48,8 @@
   function rowOf(c) {
     return {
       id: c[0], docId: c[1], seq: c[2], chapter: c[3], sec: c[4], heading: c[5],
-      ps: c[6], pe: c[7], dl: c[8], text: c[9] || '', zh: c[10] || '', ko: c[11] || ''
+      ps: c[6], pe: c[7], dl: c[8], text: c[9] || '', zh: c[10] || '', ko: c[11] || '',
+        en: c[12] || ''
     };
   }
 
@@ -598,9 +599,31 @@
     var full = SpecText.cleanPageText(row.text || '');
     if (state.extras) full = tidyLayout(full);
 
-    var trZh = (row.zh || '').trim();
-    var trKo = (row.ko || '').trim();
-    var translation = (lang === 'ko') ? (trKo || trZh) : (trZh || trKo);
+    // 译文选择（桌面 3.0.2）：原文本身就是提问语言时不再挂译文
+    // （中文提问查中文 GB 标准，挂一段中文"译文"没有意义）；
+    // 否则按「提问语言 → 中文 → 英文 → 韩文」取一份与原文不同语言的文本。
+    var trMap = {
+      zh: (row.zh || '').trim(),
+      ko: (row.ko || '').trim(),
+      en: (row.en || '').trim()
+    };
+    var prefer = (trMap[lang] !== undefined) ? [lang] : [];
+    ['zh', 'en', 'ko'].forEach(function (k) { if (prefer.indexOf(k) < 0) prefer.push(k); });
+
+    var srcIs = full ? SpecText.detectLang(full) : '';
+    var translation = '';
+    var trNote = '';
+    if (!(srcIs && srcIs === lang)) {
+      for (var pk = 0; pk < prefer.length; pk++) {
+        var k2 = prefer[pk];
+        var val = trMap[k2] || '';
+        if (!val) continue;
+        if (srcIs === k2) continue;      // 与原文同语言，没有翻译价值
+        translation = val;
+        trNote = (k2 === lang) ? '' : k2;
+        break;
+      }
+    }
 
     var excerpt;
     if (translation) {
@@ -785,6 +808,27 @@
     return RE_DEFINITIONAL.test(question || '');
   }
 
+  // 国标优先：中文提问时给「中文原文的标准」加权（桌面版 3.0.2 的 _apply_cn_boost）
+  var CN_BOOST = 1.18;
+
+  function docLang(docId) {
+    var d = state.docById.get(docId);
+    return (d && d.lang) || 'en';
+  }
+
+  function applyCnBoost(hits, question) {
+    if (SpecText.detectLang(question) !== 'zh') return hits;
+    var out = [];
+    for (var i = 0; i < hits.length; i++) {
+      var sc = hits[i][0];
+      var row = hits[i][1];
+      if (sc < 1e5 && docLang(row.docId) === 'zh') sc = sc * CN_BOOST;
+      out.push([sc, row]);
+    }
+    out.sort(function (a, b) { return b[0] - a[0]; });
+    return out;
+  }
+
   function downweightDefinitions(hits, factor) {
     factor = factor || 0.55;
     var out = [];
@@ -861,6 +905,9 @@
 
     // 术语定义类条款降权：问「要求/规定」时，定义不该压过实质条款
     if (!isDefinitional(q)) hits = downweightDefinitions(hits);
+
+    // 中文提问时国标优先（英文/韩文提问不加权，否则会压掉 IEC/IEEE 原文）
+    if (!state.cfg || state.cfg.cnBoost !== false) hits = applyCnBoost(hits, q);
     var keywords = bq.keywords;
     var secs = bq.secs;
 
