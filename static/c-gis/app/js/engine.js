@@ -115,7 +115,7 @@
     return 1.0 / (1.0 + 7.0 * (ratio - 0.16));
   }
 
-  function applyPhraseBonus(scores, phrases, n) {
+  function applyPhraseBonus(scores, phrases, n, allowedDocs) {
     // 与桌面版 _apply_phrase_bonus_indexed 一致：查预建的短语索引，不再扫全文
     var base = 0;
     scores.forEach(function (v) { if (v > base) base = v; });
@@ -139,6 +139,11 @@
       df.set(cand[j], ids.length);
       for (var k = 0; k < ids.length; k++) {
         var cid = ids[k];
+        // 短语加成同样要遵守「筛选规范」，否则白名单外的块会被重新加分
+        if (allowedDocs) {
+          var rowP = state.byId.get(cid);
+          if (!rowP || !allowedDocs.has(rowP.docId)) continue;
+        }
         var arr = perChunk.get(cid);
         if (!arr) { arr = []; perChunk.set(cid, arr); }
         arr.push(cand[j]);
@@ -162,7 +167,7 @@
   /** BM25 检索 + 短语命中加成，返回 [[score, row], ...]（已排序）。
    *  aliasTokens：由缩写扩展出来的词，只参与加分，不计入覆盖率分母（否则会稀释相关性）。
    */
-  function kbSearch(tokens, topk, phrases, aliasTokens) {
+  function kbSearch(tokens, topk, phrases, aliasTokens, allowedDocs) {
     topk = topk || 6;
     phrases = phrases || [];
     if (!tokens.length && !phrases.length) return [];
@@ -220,6 +225,7 @@
         var tf = posts[p + 1];
         var row = state.byId.get(cid);
         if (!row) continue;
+        if (allowedDocs && !allowedDocs.has(row.docId)) continue;
         var dl = row.dl || 0;
         var denomDl = tf + K1 * (1 - B + B * dl / avgdl);
         scores.set(cid, (scores.get(cid) || 0) + qw * idf * (tf * (K1 + 1)) / denomDl);
@@ -238,7 +244,7 @@
       scores.set(cid, sc * (0.15 + 0.85 * cov * cov));
     });
 
-    if (phrases.length) applyPhraseBonus(scores, phrases, n);
+    if (phrases.length) applyPhraseBonus(scores, phrases, n, allowedDocs);
     if (!scores.size) return [];
 
     var ranked = [];
@@ -850,7 +856,7 @@
   var SEM_WEIGHT = 0.55;
   var RRF_K = 12;
 
-  function fuseSemantic(hits, sem) {
+  function fuseSemantic(hits, sem, allowedDocs) {
     if (!sem || !sem.length) return hits;
     var bmRank = new Map();
     for (var i = 0; i < hits.length; i++) {
@@ -861,6 +867,12 @@
     bmRank.forEach(function (r, cid) { fused.set(cid, 1.0 / (RRF_K + r + 1)); });
     for (var j = 0; j < sem.length; j++) {
       var s = sem[j];
+      // 语义召回来自全库，必须先按「筛选规范」过滤，
+      // 否则限定 GB 检索时语义会把 IEC/IEEE 的块重新拉回结果里。
+      if (allowedDocs) {
+        var rowS = state.byId.get(s.cid);
+        if (!rowS || !allowedDocs.has(rowS.docId)) continue;
+      }
       fused.set(s.cid, (fused.get(s.cid) || 0) + SEM_WEIGHT / (RRF_K + j + 1));
     }
     var known = new Map();
@@ -894,13 +906,18 @@
     }
 
     var bq = buildQuery(q);
-    var hits = kbSearch(bq.toks, topk, bq.phrases, bq.aliasTokens);
+    var allowedDocs = null;
+    if (opts.docs && opts.docs.length) {
+      allowedDocs = new Set();
+      for (var ad = 0; ad < opts.docs.length; ad++) allowedDocs.add(parseInt(opts.docs[ad], 10));
+    }
+    var hits = kbSearch(bq.toks, topk, bq.phrases, bq.aliasTokens, allowedDocs);
 
     // 语义召回（如果调用方给了）：RRF 融合，只补充不推翻
     var semUsed = 0;
     if (opts.semantic && opts.semantic.length) {
       semUsed = opts.semantic.length;
-      hits = fuseSemantic(hits, opts.semantic);
+      hits = fuseSemantic(hits, opts.semantic, allowedDocs);
     }
 
     // 术语定义类条款降权：问「要求/规定」时，定义不该压过实质条款
@@ -915,6 +932,10 @@
       var exact = [];
       for (var i = 0; i < secs.length; i++) {
         exact = exact.concat(chunksBySection(secs[i], 10));
+      }
+      // 条文号直达同样要遵守「筛选规范」
+      if (allowedDocs) {
+        exact = exact.filter(function (r) { return allowedDocs.has(r.docId); });
       }
       var seen = new Set();
       var merged = [];

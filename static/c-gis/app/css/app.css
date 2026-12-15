@@ -604,3 +604,25 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 3
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%);
   border-radius: 0 10px 10px 0;
 }
+/* ------------------------------------------------------------- 筛选规范 */
+.filter-row { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 6px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.filter-row::-webkit-scrollbar { display: none; }
+.filter-row[hidden] { display: none; }
+.filter-row .frow { display: flex; gap: 7px; flex-wrap: nowrap; }
+#docFilter { flex-direction: column; gap: 0; }
+#docFilter .frow { padding-bottom: 5px; }
+#docFilter .frow.sub button { font-size: 12px; height: 30px; padding: 0 11px; }
+.filter-row button {
+  flex: none; height: 33px; padding: 0 13px; border-radius: 17px;
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  font-size: 13px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;
+}
+.filter-row button i {
+  font-style: normal; font-size: 10.5px; color: var(--muted);
+  background: var(--bg); border-radius: 8px; padding: 1px 5px;
+}
+.filter-row button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.filter-row button.on i { background: rgba(255,255,255,.22); color: #fff; }
+.filter-tip { font-size: 12px; color: var(--muted); padding: 0 2px 7px; }
+.filter-tip[hidden] { display: none; }
+.filter-tip a { color: var(--accent); text-decoration: none; }

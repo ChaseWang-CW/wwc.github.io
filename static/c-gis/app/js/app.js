@@ -18,6 +18,7 @@
       installTip: 'Android：浏览器菜单 →「添加到主屏幕」；或直接安装 APK 版，离线可用。',
       about: '关于', loading: '正在加载知识库…', loadFail: '知识库加载失败，请重新打开应用。',
       allDocs: '全部规范', prev: '‹ 上一条', next: '下一条 ›', other: '其他',
+      allDocsInSeries: '该系列全部', filteringBy: '正在筛选：', standards: '本规范', clearFilter: '清除筛选',
       trans: '译文', terms: '术语',
       page: '原文页', pdfTitle: '原文 PDF（可选）',
       share: '分享', fav: '收藏', favOn: '已收藏', favOff: '已取消收藏',
@@ -63,6 +64,7 @@
       installTip: 'Android: browser menu → "Add to Home screen"; or install the APK for full offline use.',
       about: 'About', loading: 'Loading knowledge base…', loadFail: 'Failed to load the knowledge base. Reopen the app.',
       allDocs: 'All standards', prev: '‹ Previous', next: 'Next ›', other: 'Other',
+      allDocsInSeries: 'All in series', filteringBy: 'Filtering by:', standards: 'standard(s)', clearFilter: 'Clear',
       trans: 'Translation', terms: 'Terms',
       page: 'Source page', pdfTitle: 'Source PDF (optional)',
       share: 'Share', fav: 'Favourite', favOn: 'Saved', favOff: 'Removed',
@@ -108,6 +110,7 @@
       installTip: 'Android: 브라우저 메뉴 → "홈 화면에 추가"; 또는 APK를 설치하면 완전 오프라인으로 사용할 수 있습니다.',
       about: '정보', loading: '지식베이스를 불러오는 중…', loadFail: '지식베이스를 불러오지 못했습니다. 앱을 다시 실행하세요.',
       allDocs: '전체 규격', prev: '‹ 이전', next: '다음 ›', other: '기타',
+      allDocsInSeries: '시리즈 전체', filteringBy: '필터:', standards: '개 규격', clearFilter: '해제',
       trans: '번역', terms: '용어',
       page: '원문 페이지', pdfTitle: '원문 PDF (선택)',
       share: '공유', fav: '즐겨찾기', favOn: '저장됨', favOff: '해제됨',
@@ -148,6 +151,8 @@
     lang: 'zh',
     view: 'search',
     docFilter: 0,
+    seriesFilter: '',      // '' | IEC | GB | IEEE | USER
+    docsFilter: [],        // 多选的具体规范 id
     lastQuery: '',
     lastResult: null,
     history: [],
@@ -596,15 +601,85 @@
     }).join('');
   }
 
+  /** 规范归属系列：IEC / GB / IEEE / 自定义 */
+  function seriesOf(doc) {
+    var t = String(doc.title || '');
+    if (/^IEEE/i.test(t)) return 'IEEE';
+    if (/^GB/i.test(t)) return 'GB';
+    if (/^IEC/i.test(t)) return 'IEC';
+    return 'USER';
+  }
+
+  function clearFilter() {
+    state.seriesFilter = '';
+    state.docsFilter = [];
+    renderFilters();
+    if (state.lastQuery) doSearch(state.lastQuery);
+  }
+
+  /** 当前筛选出的文档 id（空数组 = 全部） */
+  function activeDocIds() {
+    return state.docsFilter.slice();
+  }
+
   function renderFilters() {
     var docs = SpecEngine.listDocs();
-    var html = '<button data-doc="0" class="' + (state.docFilter === 0 ? 'on' : '') + '">' +
-      esc(ui('allDocs')) + '</button>';
-    docs.forEach(function (d) {
-      html += '<button data-doc="' + d.id + '" class="' + (state.docFilter === d.id ? 'on' : '') + '">' +
-        esc(shortTitle(d.title)) + '</button>';
+    var box = $('docFilter');
+    if (!box) return;
+
+    var counts = { IEC: 0, GB: 0, IEEE: 0, USER: 0 };
+    docs.forEach(function (d) { counts[seriesOf(d)] += 1; });
+
+    // 第一行：系列
+    var html = '<div class="frow">' +
+      '<button data-series="" class="' + (state.seriesFilter === '' ? 'on' : '') + '">' +
+      esc(ui('allDocs')) + '<i>' + docs.length + '</i></button>';
+    ['IEC', 'GB', 'IEEE', 'USER'].forEach(function (s) {
+      if (!counts[s]) return;
+      html += '<button data-series="' + s + '" class="' + (state.seriesFilter === s ? 'on' : '') + '">' +
+        s + '<i>' + counts[s] + '</i></button>';
     });
-    $('docFilter').innerHTML = html;
+    html += '</div>';
+
+    // 第二行：该系列下的具体规范（可多选）
+    var list = docs.filter(function (d) {
+      return !state.seriesFilter || seriesOf(d) === state.seriesFilter;
+    });
+    if (state.seriesFilter || state.docsFilter.length) {
+      html += '<div class="frow sub">' +
+        '<button data-doc="0" class="' + (state.docsFilter.length === 0 ? 'on' : '') + '">' +
+        esc(ui('allDocsInSeries')) + '</button>';
+      list.forEach(function (d) {
+        var on = state.docsFilter.indexOf(d.id) >= 0;
+        html += '<button data-doc="' + d.id + '" class="' + (on ? 'on' : '') + '">' +
+          esc(shortTitle(d.title)) + '</button>';
+      });
+      html += '</div>';
+    }
+    // 重建 DOM 会让横向滚动回零，先记下来再恢复
+    // （否则点第二个规范时，列表会跳回最左边，很难连续多选）
+    var scrolls = [];
+    var oldRows = box.querySelectorAll('.frow');
+    for (var sr = 0; sr < oldRows.length; sr++) scrolls.push(oldRows[sr].scrollLeft);
+    box.innerHTML = html;
+    var newRows = box.querySelectorAll('.frow');
+    for (var nr = 0; nr < newRows.length && nr < scrolls.length; nr++) {
+      if (scrolls[nr]) newRows[nr].scrollLeft = scrolls[nr];
+    }
+
+    var tip = $('filterTip');
+    if (!tip) return;
+    if (state.docsFilter.length) {
+      tip.hidden = false;
+      tip.innerHTML = esc(ui('filteringBy')) + ' <b>' + state.docsFilter.length + '</b> ' +
+        esc(ui('standards')) + ' · <a href="#" data-clear-filter="1">' + esc(ui('clearFilter')) + '</a>';
+    } else if (state.seriesFilter) {
+      tip.hidden = false;
+      tip.innerHTML = esc(ui('filteringBy')) + ' <b>' + state.seriesFilter + '</b> · ' +
+        '<a href="#" data-clear-filter="1">' + esc(ui('clearFilter')) + '</a>';
+    } else {
+      tip.hidden = true;
+    }
   }
 
   function shortTitle(t) {
@@ -628,12 +703,39 @@
     });
 
     $('docFilter').addEventListener('click', function (e) {
+      // 系列
+      var bs = e.target.closest('button[data-series]');
+      if (bs) {
+        var s = bs.getAttribute('data-series') || '';
+        state.seriesFilter = (state.seriesFilter === s) ? '' : s;
+        state.docsFilter = [];                 // 换系列时清掉具体规范选择
+        renderFilters();
+        if (state.lastQuery) doSearch(state.lastQuery);
+        return;
+      }
+      // 具体规范（多选；"全部" 清空选择）
       var b = e.target.closest('button[data-doc]');
       if (!b) return;
-      state.docFilter = parseInt(b.getAttribute('data-doc'), 10) || 0;
+      var id = parseInt(b.getAttribute('data-doc'), 10) || 0;
+      if (!id) {
+        state.docsFilter = [];
+      } else {
+        var at = state.docsFilter.indexOf(id);
+        if (at >= 0) state.docsFilter.splice(at, 1);
+        else state.docsFilter.push(id);
+      }
       renderFilters();
       if (state.lastQuery) doSearch(state.lastQuery);
     });
+
+    var tip = $('filterTip');
+    if (tip) {
+      tip.addEventListener('click', function (e) {
+        if (!e.target.closest('[data-clear-filter]')) return;
+        e.preventDefault();
+        clearFilter();
+      });
+    }
 
     $('results').addEventListener('click', function (e) {
       var card = e.target.closest('.card');
@@ -972,17 +1074,17 @@
     if (state.semanticOn && window.SpecSem && SpecSem.status() === 'ready') {
       try { sem = await SpecSem.search(q, 60); } catch (e) { sem = null; }
     }
-    var res = SpecEngine.search(q, { topk: 8, semantic: sem });
+    // 筛选的生效点在引擎里（评分阶段就排除，不在事后过滤），
+    // 否则候选池被别的规范占满，筛出来的条数会明显偏少。
+    var docsSel = activeDocIds();
+    if (!docsSel.length && state.seriesFilter) {
+      docsSel = SpecEngine.listDocs()
+        .filter(function (d) { return seriesOf(d) === state.seriesFilter; })
+        .map(function (d) { return d.id; });
+    }
+    var res = SpecEngine.search(q, { topk: 8, semantic: sem, docs: docsSel });
     var items = res.items;
 
-    if (state.docFilter) {
-      items = items.filter(function (it) { return it.doc_id === state.docFilter; });
-      if (!items.length) {
-        // 限定规范内没有结果时，退回全文检索并只保留该规范
-        var all = SpecEngine.search(q, { topk: 30, semantic: sem }).items;
-        items = all.filter(function (it) { return it.doc_id === state.docFilter; }).slice(0, 8);
-      }
-    }
     res.items = items;
     state.lastResult = res;
 
