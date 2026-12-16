@@ -953,7 +953,8 @@
         var doc = null;
         var all = SpecEngine.listDocs();
         for (var i2 = 0; i2 < all.length; i2++) if ((all[i2].key || String(all[i2].id)) === dlKey) { doc = all[i2]; break; }
-        if (!doc || !(doc.pdfParts || []).length) { toast(ui('noPdf')); return; }
+        // 有站点分段或 Release 镜像，任一存在就能下载
+        if (!doc || (!(doc.pdfParts || []).length && !doc.pdfMirror)) { toast(ui('noPdf')); return; }
         if (!pdfSupported() || !nativeApi().downloadPdf) { toast(ui('pdfOnlyApp')); return; }
         try {
           // 站点托管的相对路径 → 绝对地址（APK 的虚拟源站不能读这些文件）
@@ -1623,7 +1624,7 @@
         (link
           ? '<button data-pdf-pick="' + esc(key) + '" class="on">' + esc(ui('pdfChange')) + '</button>' +
             '<button data-pdf-clear="' + esc(key) + '" data-pdf-id="' + d.id + '">' + esc(ui('pdfClear')) + '</button>'
-          : (((d.pdfParts || []).length ? '<button data-pdf-dl="' + esc(key) + '" data-size="' + esc(d.pdfName || '') + '">' +
+          : ((((d.pdfParts || []).length || d.pdfMirror) ? '<button data-pdf-dl="' + esc(key) + '" data-size="' + esc(d.pdfName || '') + '">' +
                 esc(ui('pdfDownload')) + '</button>' : '') +
              '<button data-pdf-pick="' + esc(key) + '">' + esc(ui('pdfPickFile')) + '</button>')) +
         '</div>' +
