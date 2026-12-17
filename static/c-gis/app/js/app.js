@@ -553,7 +553,7 @@
     var sub;
     if (state.lang === 'en') sub = 'Offline · ' + docsN + ' standards · ' + st.chunks + ' clauses';
     else if (state.lang === 'ko') sub = '오프라인 · 규격 ' + docsN + ' · 조항 ' + st.chunks;
-    else sub = '离线 · ' + docsN + ' 本 IEC 标准 · ' + st.chunks + ' 条条款';
+    else sub = '离线 · ' + docsN + ' 本规范（IEC/GB/IEEE）· ' + st.chunks + ' 条条款';
     $('brandSub').textContent = sub;
 
     var tabs = {
